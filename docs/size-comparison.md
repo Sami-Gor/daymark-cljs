@@ -1,14 +1,20 @@
 # Size comparison
 
-`daymark-cljs` figures below are the output of `bb check:size` for version 3.0.0. Original `Sami-Gor/daymark` React/Vite and APK numbers are not copied here, because they were not measured in this workspace.
+`daymark-cljs` figures below are the output of `bb check:size` for version 3.0.0
+after the visual-parity change (self-hosted fonts, original type scale). Original `Sami-Gor/daymark` React/Vite and APK numbers are not copied here, because they were not measured in this workspace.
 
 ## daymark-cljs web shell
 
 | Artifact | Raw | Gzip | Brotli |
 |---|---:|---:|---:|
-| `dist/public/js/main.js` | 647354 | 173007 | 143799 |
-| `dist/public/styles.css` | 12540 | 3421 | 2922 |
-| `dist/public` | 662340 | 177419 | 147363 |
+| `dist/public/js/main.js` | 650536 | 173493 | 144367 |
+| `dist/public/styles.css` | 26206 | 6328 | 5339 |
+| `dist/public` | 778505 | 291037 | 260755 |
+
+The web shell now self-hosts the original Daymark typefaces (`assets/public/fonts/`,
+110 KB of woff2: Fraunces, Plus Jakarta Sans and two DM Mono weights). The
+`dist/public` totals rise accordingly; woff2 is already compressed, so it adds
+almost nothing to the gzip/brotli columns but does add to the raw column.
 
 The `dist/public` gzip and brotli columns compress the files concatenated in sorted path order. They are not a zip of the directory.
 

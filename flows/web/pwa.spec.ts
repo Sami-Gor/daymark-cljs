@@ -211,14 +211,17 @@ function contrast(foreground: string, background: string) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-test('locks the column, the landmarks, and contrast', async ({ page }) => {
+test('locks the shell, the original identity, and the landmarks', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const rootFont = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-  const pageWidth = await page.locator('.page').evaluate((el) => el.getBoundingClientRect().width);
-  expect(pageWidth).toBeLessThanOrEqual(42 * rootFont + 1);
 
-  const stackColumns = await page.locator('.stack').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean));
-  expect(stackColumns).toHaveLength(1);
+  // The shell is the original 1480px app-shell, not a narrow reading column.
+  const pageWidth = await page.locator('.page').evaluate((el) => el.getBoundingClientRect().width);
+  expect(pageWidth).toBeLessThanOrEqual(1480);
+  expect(pageWidth).toBeGreaterThan(1000);
+
+  // Desktop keeps the original two-column card composition.
+  const gridColumns = await page.locator('.content-grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean));
+  expect(gridColumns).toHaveLength(2);
   const twelveColumn = await page.evaluate(() => {
     return [...document.querySelectorAll('*')].some((el) => {
       return getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length >= 12;
@@ -226,18 +229,49 @@ test('locks the column, the landmarks, and contrast', async ({ page }) => {
   });
   expect(twelveColumn).toBe(false);
 
+  // Identity tokens are the original Daymark values.
   const tokens = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
     return {
       scheme: style.colorScheme,
-      line: style.getPropertyValue('--line'),
-      card: style.getPropertyValue('--card'),
-      temp: style.getPropertyValue('--temp-fill'),
+      paper: style.getPropertyValue('--paper').trim(),
+      card: style.getPropertyValue('--card').trim(),
+      line: style.getPropertyValue('--line').trim(),
+      accent: style.getPropertyValue('--accent').trim(),
+      temp: style.getPropertyValue('--temp-fill').trim(),
     };
   });
   expect(tokens.scheme).toBe('light');
-  expect(contrast(tokens.line, tokens.card)).toBeGreaterThanOrEqual(3);
+  expect(tokens.paper.toUpperCase()).toBe('#E7F4F8');
+  expect(tokens.card.toUpperCase()).toBe('#F2FAFC');
+  expect(tokens.line.toUpperCase()).toBe('#CADCE3');
+  expect(tokens.accent.toUpperCase()).toBe('#226C9B');
+
+  // The card edge stays a hairline; the chart ink must still be legible.
+  expect(contrast(tokens.line, tokens.card)).toBeLessThan(2);
   expect(contrast(tokens.temp, tokens.card)).toBeGreaterThanOrEqual(3);
+
+  // Type scale: Fraunces display, Plus Jakarta Sans body, the original hero sizes.
+  const type = await page.evaluate(() => {
+    const size = (sel) => parseFloat(getComputedStyle(document.querySelector(sel)).fontSize);
+    const family = (sel) => getComputedStyle(document.querySelector(sel)).fontFamily;
+    return {
+      bodyFamily: getComputedStyle(document.body).fontFamily,
+      placeFamily: family('.place-name'),
+      place: size('.place-name'),
+      temp: size('.hero-temp'),
+      cue: size('.day-cue-emoji'),
+      cardBg: getComputedStyle(document.querySelector('.card')).backgroundColor,
+      cardBlur: getComputedStyle(document.querySelector('.card')).backdropFilter,
+    };
+  });
+  expect(type.bodyFamily).toContain('Plus Jakarta Sans');
+  expect(type.placeFamily).toContain('Fraunces');
+  expect(type.place).toBeGreaterThanOrEqual(56);
+  expect(type.temp).toBeGreaterThanOrEqual(150);
+  expect(type.cue).toBeGreaterThanOrEqual(84);
+  expect(type.cardBg).toContain('0.67');
+  expect(type.cardBlur).toContain('blur(10px)');
 
   await expect(page.locator('main')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveCount(1);
@@ -260,7 +294,7 @@ test('locks the column, the landmarks, and contrast', async ({ page }) => {
   const chart = page.locator('svg.chart');
   await expect(chart).toHaveAttribute('aria-hidden', 'true');
   await expect(chart).toHaveAttribute('focusable', 'false');
-  await expect(chart).toHaveAttribute('viewBox', '0 0 250 90');
+  await expect(chart).toHaveAttribute('viewBox', '0 0 100 100');
 
   const degree = page.getByText('8°', { exact: true }).first();
   await expect(degree).toHaveText('8°');
@@ -278,6 +312,12 @@ test('locks the column, the landmarks, and contrast', async ({ page }) => {
       if (path === '/') await expect(page.getByText('Overcast').first()).toBeVisible();
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
       expect(fits, `${path} at ${width}`).toBe(true);
+      if (width === 390 && path === '/') {
+        const cols = await page.locator('.content-grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean));
+        expect(cols, 'mobile collapses to one column').toHaveLength(1);
+        const temp = await page.locator('.hero-temp').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        expect(temp).toBeGreaterThanOrEqual(84);
+      }
     }
   }
 });

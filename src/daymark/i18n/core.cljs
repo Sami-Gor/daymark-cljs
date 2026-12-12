@@ -22,6 +22,24 @@
            (t locale k)
            params)))
 
+(def ^:private intl-locales
+  {:en "en-GB" :fr "fr-FR" :es "es-ES"})
+
+(defn format-date
+  "Long weekday and date from an Open-Meteo local timestamp or date string.
+   The date is read as a plain calendar date, so no timezone shift is applied."
+  [iso locale]
+  (when (and (string? iso) (>= (count iso) 10))
+    (let [year (js/parseInt (subs iso 0 4) 10)
+          month (dec (js/parseInt (subs iso 5 7) 10))
+          day (js/parseInt (subs iso 8 10) 10)]
+      (when-not (js/isNaN year)
+        (let [date (js/Date. (.UTC js/Date year month day))
+              formatter (js/Intl.DateTimeFormat
+                         (get intl-locales locale "en-GB")
+                         #js {:weekday "long" :month "long" :day "numeric" :timeZone "UTC"})]
+          (.format formatter date))))))
+
 (defn format-time
   "Wall-clock time from an Open-Meteo local timestamp. No timezone conversion."
   [iso locale]

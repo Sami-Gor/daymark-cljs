@@ -37,7 +37,7 @@
    :trend.title "Next hours"
    :trend.peak "Peak"
    :rain.title "Chance of rain"
-   :rain.peak-at "The highest chance is {value}% at {time}."
+   :rain.peak-around "Highest around {time}."
    :rain.none "No rain in these hours."
    :outlook.title "Three days"
    :outlook.today "Today"
