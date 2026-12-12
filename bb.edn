@@ -1,12 +1,21 @@
 {:paths ["scripts"]
  :tasks
- {:requires ([babashka.process :refer [shell]])
+ {:requires ([babashka.process :refer [shell]]
+            [clojure.edn :as edn])
 
   sync-static
   {:doc "Copy static assets into dist/public"
    :task (do
            (shell "mkdir -p dist/public")
            (shell "cp -R assets/public/. dist/public/"))}
+
+  sync:version
+  {:doc "Write version.edn into package.json, Gradle, the service worker, and shadow-cljs"
+   :task (shell "bb scripts/sync-version.bb")}
+
+  check:version
+  {:doc "Fail if package.json, Gradle, the service worker, or shadow-cljs drift from version.edn"
+   :task (shell "bb scripts/sync-version.bb --check")}
 
   check:privacy
   {:doc "Fail fast if any privacy or security invariant is violated"
@@ -19,10 +28,6 @@
   check:size
   {:doc "Report raw, gzip, and brotli sizes for the web shell and any Android packages"
    :task (shell "bb scripts/measure-size.bb")}
-
-  dev
-  {:doc "Start the shadow-cljs development server"
-   :task (shell "npx shadow-cljs watch app")}
 
   test:unit
   {:doc "Run ClojureScript unit tests"
@@ -38,15 +43,18 @@
   build:web
   {:doc "Produce production PWA bundle with strict security headers"
    :depends [check:privacy sync-static]
-   :task (shell "npx shadow-cljs release app")}
+   :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
+           (shell {:extra-env {"DAYMARK_VERSION" version}} "npx shadow-cljs release app"))}
+
+  dev
+  {:doc "Start the shadow-cljs development server"
+   :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
+           (shell {:extra-env {"DAYMARK_VERSION" version}} "npx shadow-cljs watch app"))}
 
   build:android
-  {:doc "Single documented release build command for Android AAB + Play Asset Delivery"
-   :depends [build:web check:models]
-   :task (do
-           (shell "npx cap sync android")
-           (shell {:dir "android"} "./gradlew :app:bundleRelease"))}
+  {:doc "Signed Android App Bundle. Requires JDK 21, Android SDK platform 36, and android/keystore.properties."
+   :task (shell "bb scripts/build-android-release.bb")}
 
   release
-  {:doc "Privacy, models, unit tests, PWA, Playwright, Android bundle, and size report"
-   :depends [check:privacy check:models test:unit test:e2e:pwa build:android check:size]}}}
+  {:doc "Version, privacy, models, unit tests, PWA, Playwright, Android bundle, and size report"
+   :depends [check:version check:privacy check:models test:unit test:e2e:pwa build:android check:size]}}}

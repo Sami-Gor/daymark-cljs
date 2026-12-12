@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daymark-shell-v3-0-2';
+const CACHE_NAME = 'daymark-shell-v3.0.0';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

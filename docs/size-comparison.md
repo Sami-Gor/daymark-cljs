@@ -1,0 +1,45 @@
+# Size comparison
+
+`daymark-cljs` figures below are the output of `bb check:size` for version 3.0.0. Original `Sami-Gor/daymark` React/Vite and APK numbers are not copied here, because they were not measured in this workspace.
+
+## daymark-cljs web shell
+
+| Artifact | Raw | Gzip | Brotli |
+|---|---:|---:|---:|
+| `dist/public/js/main.js` | 635699 | 169539 | 140912 |
+| `dist/public/styles.css` | 4897 | 1571 | 1319 |
+| `dist/public` | 647992 | 173566 | 144152 |
+
+The `dist/public` gzip and brotli columns compress the files concatenated in sorted path order. They are not a zip of the directory.
+
+## Original baseline and Android packages
+
+| Artifact | daymark-cljs | Original Sami-Gor/daymark |
+|---|---|---|
+| Production web shell | See the table above | Pending local Android SDK / original baseline measurement |
+| Release AAB | Pending local Android SDK / original baseline measurement | Pending local Android SDK / original baseline measurement |
+| Base APK | Pending local Android SDK / original baseline measurement | Pending local Android SDK / original baseline measurement |
+| `:voice_models` asset pack | Pending local Android SDK / original baseline measurement | Pending local Android SDK / original baseline measurement |
+
+`bb check:size` prints `Android packages: not built` until `bb build:android` writes outputs under `android/app/build/outputs/`.
+
+## Commands for the missing cells
+
+Web shell, after `bb build:web`:
+
+```bash
+bb check:size
+```
+
+Android, after `bb build:android` and a local-testing APK set:
+
+```bash
+bb check:size
+bundletool build-apks \
+  --bundle=android/app/build/outputs/bundle/release/app-release.aab \
+  --output=daymark.apks \
+  --local-testing
+bundletool get-size total --apks=daymark.apks
+```
+
+Put the measured original web bundle and the `bundletool get-size total` rows next to the tables above. Do not estimate them.

@@ -190,6 +190,7 @@ h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
 }
 
 .site-footer { margin-top: 2rem; font-size: 0.9rem; }
+.version { margin: 0 0 0.35rem; color: var(--muted); }
 .site-footer a { color: var(--accent); }
 
 .privacy { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }

@@ -27,7 +27,11 @@ Set `JAVA_HOME` and `ANDROID_HOME`. `android/local.properties` is gitignored and
 
 ## Tasks
 
+`version.edn` is the only version to edit. `bb sync:version` copies it into `package.json`, Gradle, the service worker cache name, and the shadow-cljs default. `bb check:version` fails if those copies drift. The footer reads the same version from the production build.
+
 ```bash
+bb sync:version   # write version.edn into the other version fields
+bb check:version  # fail if those fields drift
 bb dev            # shadow-cljs watch on port 5173
 bb test:unit      # grid, weather, i18n, voice, and widget tests
 bb test:e2e:pwa   # production bundle, then Playwright
@@ -35,11 +39,11 @@ bb check:privacy  # manifests, CSP, speech APIs, storage boundary
 bb check:models   # Kokoro and Parakeet allow-list and SHA-256 pins
 bb check:size     # raw, gzip, and brotli sizes
 bb build:web      # dist/public
-bb build:android  # web bundle, then the release AAB
-bb release        # the checks above, Playwright, AAB, then the size report
+bb build:android  # signed release AAB; see android/keystore.properties.example
+bb release        # version, privacy, models, tests, PWA, Playwright, AAB, size
 ```
 
-`bb release` is the single release command. It runs privacy and model checks, unit tests, the PWA build, Playwright, the Android bundle, and the size report.
+`bb release` is the single release command. Release notes for Play Console data safety are in [docs/play-data-safety.md](docs/play-data-safety.md). Measured web-shell sizes and the still-open original baseline are in [docs/size-comparison.md](docs/size-comparison.md).
 
 ## Play Asset Delivery on a device
 
@@ -47,6 +51,8 @@ Build the bundle, then install it with bundletool in local-testing mode so the o
 
 ```bash
 bb build:android
+# unsigned local check, when you do not want to sign:
+# bb scripts/build-android-release.bb --unsigned
 bundletool build-apks \
   --bundle=android/app/build/outputs/bundle/release/app-release.aab \
   --output=daymark.apks \

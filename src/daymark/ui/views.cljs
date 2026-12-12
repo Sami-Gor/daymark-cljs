@@ -3,6 +3,7 @@
             [daymark.i18n.core :as i18n]
             [daymark.ui.events :as events]
             [daymark.ui.components.voice-bar :as voice-bar]
+            [daymark.version :as version]
             [daymark.weather.domain :as domain]
             [re-frame.core :as rf]))
 
@@ -322,5 +323,6 @@
         (dew-card locale unit @(rf/subscribe [:dew]))
         (risks-card locale @(rf/subscribe [:risks]))])
      [:footer.site-footer
+      [:p.version version/version]
       [:a {:href (str "/privacy/" (name locale) ".html")}
        (text locale :privacy.link)]]]))

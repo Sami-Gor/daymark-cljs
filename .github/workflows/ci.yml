@@ -18,6 +18,8 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
+      - name: Check version alignment
+        run: bb check:version
       - run: npx playwright install --with-deps chromium
       - name: Enforce privacy and security invariants
         run: bb check:privacy
@@ -53,6 +55,8 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - run: npm ci
+      - name: Check version alignment
+        run: bb check:version
       - name: Copy the web shell for Capacitor
         run: bb sync-static
       - run: npx cap sync android
