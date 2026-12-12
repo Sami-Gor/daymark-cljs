@@ -1,0 +1,200 @@
+:root {
+  color-scheme: light;
+  --paper: #f6f3ee;
+  --card: #fffdf9;
+  --ink: #1c1917;
+  --muted: #57534e;
+  --line: #e7e0d6;
+  --accent: #1f6f66;
+  --peak: #9a3412;
+  --rain: #3d6f8f;
+  --serif: "Iowan Old Style", Palatino, Georgia, serif;
+  --sans: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.45;
+}
+
+button, input { font: inherit; color: inherit; }
+
+.page {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-bottom: 1.5rem;
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+
+.tagline, .muted, .status { color: var(--muted); }
+
+.tagline { margin: 0.2rem 0 0; }
+
+.controls { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-end; }
+
+.seg { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--card); }
+
+.seg button {
+  border: 0;
+  background: transparent;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+.search, .card, .hero {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  padding: 1rem 1.1rem 1.15rem;
+}
+
+.search label { display: block; font-size: 0.85rem; color: var(--muted); }
+
+.search input {
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.results { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+
+.results button, .ghost {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0.55rem 0.2rem;
+  cursor: pointer;
+}
+
+.ghost {
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+}
+
+button:disabled { cursor: default; opacity: 0.7; }
+
+button:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stack { display: grid; gap: 0.9rem; margin-top: 0.9rem; }
+
+.hero-temp {
+  margin: 0.2rem 0;
+  font-family: var(--serif);
+  font-size: 4.5rem;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.regional-temp { font-size: 2.4rem; }
+
+.hero-meta, .cue, .place-name { margin: 0.3rem 0; }
+
+.place-name { color: var(--muted); }
+
+h2, h3 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.02em; }
+
+h2 { margin: 0 0 0.8rem; font-size: 1.45rem; }
+
+h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
+
+.chart, .sun-arc { width: 100%; height: auto; display: block; }
+
+.bar { fill: #d6cfc4; }
+.bar.peak { fill: var(--accent); }
+.arc { stroke: var(--ink); stroke-width: 2; }
+.sun-dot { fill: var(--peak); }
+.track { fill: var(--line); }
+.fill { fill: var(--rain); }
+
+.hour-labels, .days, .rain-row, .risks {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+
+.hour-labels { display: flex; gap: 0.4rem; }
+
+.hour-labels li, .day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1;
+  font-size: 0.85rem;
+}
+
+.hour-labels .peak strong { color: var(--accent); }
+
+.rain-row li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+  margin-top: 0.35rem;
+}
+
+.days { display: grid; gap: 0.7rem; }
+
+.day { display: grid; grid-template-columns: 5rem 1fr auto; gap: 0.4rem; align-items: baseline; }
+
+.uv-now { display: flex; gap: 0.7rem; align-items: baseline; margin: 0; }
+
+.uv-now strong { font-family: var(--serif); font-size: 2rem; }
+
+.sun-facts, .pollutants {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem 1rem;
+  margin: 0.8rem 0 0;
+}
+
+.sun-facts dt, .pollutants dt { color: var(--muted); font-size: 0.85rem; }
+
+.sun-facts dd, .pollutants dd { margin: 0; }
+
+.disclaimer {
+  padding: 0.7rem 0.8rem;
+  background: #f3efe7;
+  border-radius: 0.7rem;
+}
+
+.risk { margin-top: 0.8rem; }
+
+.status { margin: 0.8rem 0; }
+
+.status-error { color: var(--peak); }
+
+@media (max-width: 640px) {
+  .masthead { flex-direction: column; align-items: stretch; }
+  .controls { align-items: flex-start; }
+  .hero-temp { font-size: 3.6rem; }
+  .day { grid-template-columns: 1fr; }
+}

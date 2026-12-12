@@ -1,5 +1,5 @@
-const CACHE_NAME = 'daymark-shell-v3-0-0';
-const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/js/main.js'];
+const CACHE_NAME = 'daymark-shell-v3-0-1';
+const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/styles.css', '/js/main.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
