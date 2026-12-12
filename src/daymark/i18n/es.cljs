@@ -2,6 +2,7 @@
 
 (def dict
   {:app.tagline "El tiempo, sin ruido."
+   :nav.skip "Saltar al pronóstico"
    :search.label "Lugar"
    :search.placeholder "Buscar un lugar"
    :search.use-location "Usar mi ubicación"

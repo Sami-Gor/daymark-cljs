@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [daymark.i18n.core :as i18n]
             [daymark.ui.events :as events]
+            [daymark.ui.icons :as icons]
             [daymark.ui.components.voice-bar :as voice-bar]
             [daymark.version :as version]
             [daymark.weather.domain :as domain]
@@ -29,11 +30,16 @@
         ratio (/ (- (or value lowest) lowest) span)]
     (max 8 (js/Math.round (* 64 (+ 0.15 (* 0.85 ratio)))))))
 
-(defn- masthead [locale unit]
+(defn- wordmark [heading?]
+  [(if heading? :h1.wordmark :p.wordmark) "Daymark"])
+
+(defn- masthead [locale unit heading?]
   [:header.masthead
    [:div.brand
-    [:p.eyebrow "Daymark"]
-    [:p.tagline (text locale :app.tagline)]]
+    [icons/mark]
+    [:div
+     (wordmark heading?)
+     [:p.tagline (text locale :app.tagline)]]]
    [:div.controls
     [:div.seg {:role "group" :aria-label (text locale :locale.label)}
      (for [choice [:en :fr :es]]
@@ -70,21 +76,25 @@
             [:span.muted (str " · " (:country place))])]])])
    (when (and (>= (count (str/trim (or (:query search) ""))) 2)
               (empty? (:results search)))
-     [:p.muted (text locale :search.empty)])
+     [:p.muted {:role "status"} (text locale :search.empty)])
    [:button.ghost {:type "button"
                    :on-click events/request-device-position!
                    :disabled (= geo :requesting)}
-    (case geo
-      :requesting (text locale :search.locating)
-      :denied (text locale :search.denied)
-      :unavailable (text locale :search.unavailable)
-      (text locale :search.use-location))]])
+    (text locale :search.use-location)]
+   (when (#{:requesting :denied :unavailable} geo)
+     [:p.geo-status {:role "status"}
+      (case geo
+        :requesting (text locale :search.locating)
+        :denied (text locale :search.denied)
+        :unavailable (text locale :search.unavailable))])])
 
 (defn- hero [locale unit forecast cue]
   (let [current (:current forecast)]
     [:section.hero
-     [:p.place-name (place-title @(rf/subscribe [:place]) locale)]
-     [:p.hero-temp (temp (:temperature current) unit)]
+     [:h1.place-name (place-title @(rf/subscribe [:place]) locale)]
+     [:p.hero-temp
+      [:span.temp-value (temp (:temperature current) unit)]
+      [:sup.temp-unit (if (= unit :f) "F" "C")]]
      [:p.hero-meta
       (text locale (or (domain/condition-key (:weather-code current)) :conditions.changeable))
       " · "
@@ -302,26 +312,30 @@
         status @(rf/subscribe [:status])
         error @(rf/subscribe [:error])
         forecast @(rf/subscribe [:forecast])]
-    [:main.page
-     (masthead locale unit)
-     (search-panel locale @(rf/subscribe [:search]) @(rf/subscribe [:geo]))
-     [voice-bar/voice-bar]
-     (when (= status :loading)
-       [:p.status (text locale :status.loading)])
-     (when error
-       [:p.status.status-error (text locale (keyword (str "error." (name error))))])
-     (when forecast
-       [:div.stack
-        (hero locale unit forecast @(rf/subscribe [:day-cue]))
-        (trend-card locale unit @(rf/subscribe [:hour-trend]))
-        (rain-card locale @(rf/subscribe [:rain]))
-        (outlook-card locale unit @(rf/subscribe [:outlook]))
-        (uv-card locale @(rf/subscribe [:uv]))
-        (sun-card locale @(rf/subscribe [:sun]))
-        (air-card locale @(rf/subscribe [:air]))
-        (regional-card locale unit @(rf/subscribe [:regional]))
-        (dew-card locale unit @(rf/subscribe [:dew]))
-        (risks-card locale @(rf/subscribe [:risks]))])
+    [:<>
+     [:a.skip {:href "#forecast"} (text locale :nav.skip)]
+     (masthead locale unit (nil? forecast))
+     [:main#forecast.page {:tab-index "-1"}
+      (when forecast
+        (hero locale unit forecast @(rf/subscribe [:day-cue])))
+      (search-panel locale @(rf/subscribe [:search]) @(rf/subscribe [:geo]))
+      (when (= status :loading)
+        [:p.status {:role "status" :aria-live "polite"} (text locale :status.loading)])
+      (when error
+        [:p.status.status-error {:role "alert"}
+         (text locale (keyword (str "error." (name error))))])
+      [voice-bar/voice-bar]
+      (when forecast
+        [:div.stack
+         (trend-card locale unit @(rf/subscribe [:hour-trend]))
+         (rain-card locale @(rf/subscribe [:rain]))
+         (outlook-card locale unit @(rf/subscribe [:outlook]))
+         (uv-card locale @(rf/subscribe [:uv]))
+         (sun-card locale @(rf/subscribe [:sun]))
+         (air-card locale @(rf/subscribe [:air]))
+         (regional-card locale unit @(rf/subscribe [:regional]))
+         (dew-card locale unit @(rf/subscribe [:dew]))
+         (risks-card locale @(rf/subscribe [:risks]))])]
      [:footer.site-footer
       [:p.version version/version]
       [:a {:href (str "/privacy/" (name locale) ".html")}
