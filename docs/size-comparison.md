@@ -6,9 +6,9 @@
 
 | Artifact | Raw | Gzip | Brotli |
 |---|---:|---:|---:|
-| `dist/public/js/main.js` | 635699 | 169539 | 140912 |
-| `dist/public/styles.css` | 4897 | 1571 | 1319 |
-| `dist/public` | 647992 | 173566 | 144152 |
+| `dist/public/js/main.js` | 647354 | 173007 | 143799 |
+| `dist/public/styles.css` | 12540 | 3421 | 2922 |
+| `dist/public` | 662340 | 177419 | 147363 |
 
 The `dist/public` gzip and brotli columns compress the files concatenated in sorted path order. They are not a zip of the directory.
 
