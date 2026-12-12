@@ -5,6 +5,7 @@
 A calm, privacy-conscious weather app for the web (PWA) and Android. Current conditions, the next few hours, rain, UV, air quality and daylight — in one readable page, with no account, ads or tracking.
 
 <p>
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/github/license/Sami-Gor/daymark-cljs"></a>
   <a href="https://github.com/Sami-Gor/daymark-cljs/releases/tag/v3.0.0"><img alt="Latest release" src="https://img.shields.io/github/v/release/Sami-Gor/daymark-cljs"></a>
   <a href="https://github.com/Sami-Gor/daymark-cljs/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/Sami-Gor/daymark-cljs?branch=main"></a>
   <a href="https://github.com/Sami-Gor/daymark-cljs/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/Sami-Gor/daymark-cljs/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -258,9 +259,17 @@ scripts/               Babashka build and verification scripts
 
 ## Licence
 
-This repository does **not** contain a licence file, so no licence is granted for this code yet. The previous tree, [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark), is MIT-licensed. A licence decision for this repository is still outstanding.
+Daymark is licensed under the [MIT License](LICENSE). Copyright (c) 2026 Sami Belhadj.
 
-Bundled third-party components keep their own upstream terms regardless: GeoNames data (CC BY 4.0), the Kokoro runtime, model and `bm_fable` voice assets, sherpa-onnx and the Parakeet model, and the self-hosted fonts. Weather data by [Open-Meteo](https://open-meteo.com).
+The MIT licence covers this repository's own source. Bundled and downloaded third-party components keep their own upstream terms and are **not** relicensed by it:
+
+- **GeoNames** locality data — CC BY 4.0, credited in the in-app privacy policy
+- **Kokoro** runtime, model and the `bm_fable` voice — their own licences, listed with the assets; the model bytes are delivered as a Play asset pack and are not in git
+- **sherpa-onnx** and the **Parakeet TDT 0.6B v3** model — their own upstream licences
+- **Self-hosted fonts** — SIL Open Font License 1.1
+- **Clojure and npm dependencies** — declared in [`deps.edn`](deps.edn) and [`package.json`](package.json); each keeps its own licence
+
+Weather data by [Open-Meteo](https://open-meteo.com), under its own terms.
 
 ## Contributing
 
