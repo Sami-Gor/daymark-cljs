@@ -1,5 +1,7 @@
 # Daymark
 
+**Latest:** [v3.0.0](https://github.com/Sami-Gor/daymark-cljs/releases/tag/v3.0.0) — full ClojureScript rewrite with on-demand voice models.
+
 Privacy-first weather. Version 3.0.0 is a ClojureScript client with a Capacitor Android shell. There is no Daymark server, account, analytics, or cookie.
 
 ## Platform scope
