@@ -77,9 +77,9 @@
    (when (and (>= (count (str/trim (or (:query search) ""))) 2)
               (empty? (:results search)))
      [:p.muted {:role "status"} (text locale :search.empty)])
-   [:button.ghost {:type "button"
-                   :on-click events/request-device-position!
-                   :disabled (= geo :requesting)}
+   [:button.btn.btn-quiet.location {:type "button"
+                                 :on-click events/request-device-position!
+                                 :disabled (= geo :requesting)}
     (text locale :search.use-location)]
    (when (#{:requesting :denied :unavailable} geo)
      [:p.geo-status {:role "status"}
@@ -105,7 +105,8 @@
      (when cue
        [:p.cue
         [:span.cue-icons (icons/cue-icons cue)]
-        [:span (text locale (:label-key cue))]])]))
+        [:span (text locale (:label-key cue))]])
+     [voice-bar/voice-band]]))
 
 (defn- trend-bars [hours lowest highest peak-index]
   [:svg.chart {:view-box "0 0 250 90" :aria-hidden "true" :focusable "false"}
@@ -405,7 +406,8 @@
       (when error
         [:p.status.status-error {:role "alert"}
          (text locale (keyword (str "error." (name error))))])
-      [voice-bar/voice-bar]
+      (when-not forecast
+        [voice-bar/voice-band])
       (when forecast
         [:div.stack
          (trend-card locale unit @(rf/subscribe [:hour-trend]))
