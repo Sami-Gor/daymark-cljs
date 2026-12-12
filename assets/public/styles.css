@@ -180,6 +180,15 @@ h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
 
 .sun-facts dd, .pollutants dd { margin: 0; }
 
+.voice-actions { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+.voice-actions button {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 999px;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+}
+
 .disclaimer {
   padding: 0.7rem 0.8rem;
   background: #f3efe7;

@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [daymark.i18n.core :as i18n]
             [daymark.ui.events :as events]
+            [daymark.ui.components.voice-bar :as voice-bar]
             [daymark.weather.domain :as domain]
             [re-frame.core :as rf]))
 
@@ -303,6 +304,7 @@
     [:main.page
      (masthead locale unit)
      (search-panel locale @(rf/subscribe [:search]) @(rf/subscribe [:geo]))
+     [voice-bar/voice-bar]
      (when (= status :loading)
        [:p.status (text locale :status.loading)])
      (when error

@@ -10,6 +10,8 @@
 (rf/reg-sub :geo (fn [db _] (:geo db)))
 (rf/reg-sub :search (fn [db _] (:search db)))
 (rf/reg-sub :forecast (fn [db _] (:forecast db)))
+(rf/reg-sub :voice/supported? (fn [db _] (:voice-supported? db)))
+(rf/reg-sub :voice/state (fn [db _] (or (:voice db) {})))
 
 (rf/reg-sub
  :day-cue

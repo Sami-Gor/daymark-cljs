@@ -6,12 +6,20 @@
 (def errors (atom []))
 (defn fail! [msg] (swap! errors conj msg))
 
+(defn- grants-fine-location? [element]
+  (and (str/includes? element "ACCESS_FINE_LOCATION")
+       (not (str/includes? element "tools:node=\"remove\""))))
+
 ;; 1. AndroidManifest.xml invariants (checked whenever android/ is present)
 (let [manifest "android/app/src/main/AndroidManifest.xml"]
   (when (fs/exists? manifest)
     (let [xml (slurp manifest)]
-      (when (str/includes? xml "ACCESS_FINE_LOCATION")
-        (fail! "PRIVACY VIOLATION: ACCESS_FINE_LOCATION found in AndroidManifest.xml"))
+      (when (some grants-fine-location? (re-seq #"<uses-permission\b[^>]*>" xml))
+        (fail! "PRIVACY VIOLATION: ACCESS_FINE_LOCATION is granted in AndroidManifest.xml"))
+      (when-not (str/includes? xml "android.permission.ACCESS_COARSE_LOCATION")
+        (fail! "PRIVACY VIOLATION: ACCESS_COARSE_LOCATION missing in AndroidManifest.xml"))
+      (when-not (str/includes? xml "android.permission.RECORD_AUDIO")
+        (fail! "PRIVACY VIOLATION: RECORD_AUDIO missing in AndroidManifest.xml"))
       (when-not (str/includes? xml "android:allowBackup=\"false\"")
         (fail! "PRIVACY VIOLATION: android:allowBackup=\"false\" missing in AndroidManifest.xml"))
       (when-not (str/includes? xml "android:dataExtractionRules=\"@xml/data_extraction_rules\"")
@@ -52,7 +60,22 @@
       (when (str/includes? content banned)
         (fail! (str "INVARIANT VIOLATION in " file ": forbidden token '" banned "'"))))))
 
-;; 5. Ensure service worker never caches Open-Meteo responses
+;; 5. Native speech and trackers stay out of the Android sources
+(when (fs/exists? "android/app/src/main/java")
+  (doseq [file (fs/glob "android/app/src/main/java" "**/*.{java,kt}")]
+    (let [content (slurp (str file))]
+      (doseq [banned ["android.speech.tts"
+                      "android.speech.SpeechRecognizer"
+                      "firebase"
+                      "sentry"
+                      "mixpanel"
+                      "posthog"
+                      "google-analytics"
+                      "googletagmanager"]]
+        (when (str/includes? content banned)
+          (fail! (str "INVARIANT VIOLATION in " file ": forbidden token '" banned "'")))))))
+
+;; 6. Ensure service worker never caches Open-Meteo responses
 (let [sw "assets/public/sw.js"]
   (when (fs/exists? sw)
     (let [js (slurp sw)]
