@@ -171,6 +171,17 @@
    :voice.answer.sun "El amanecer es a las {sunrise} y el atardecer a las {sunset}."
    :voice.answer.outlook "{day}: {condition}, {high} y {low}."
    :voice.answer.unknown "Puedo hablar de la temperatura, la lluvia, el UV, el aire, el viento, el sol o mañana."
+   ;; Section-heading meta rows (the DM Mono label beside each section
+   ;; title) plus the hero feels-like label, which the original renders
+   ;; before a <strong> value.
+   :hero.feels-like-label "Sensación"
+   :trend.meta "próximas horas"
+   :rain.meta "hora a hora"
+   :dew.meta "de un vistazo"
+   :sun.meta "del amanecer al atardecer"
+   :outlook.meta "3 días"
+   :uv.meta "Pronóstico UV"
+   :air.meta "AQI en vivo"
    :footer.version "Versión {version}"
    :footer.open-meteo "Pronósticos de Open-Meteo"
    :footer.support "Apoyar en Ko-fi"

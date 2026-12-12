@@ -171,6 +171,17 @@
    :voice.answer.sun "Sunrise is {sunrise} and sunset is {sunset}."
    :voice.answer.outlook "{day}: {condition}, {high} and {low}."
    :voice.answer.unknown "I can talk about temperature, rain, UV, air, wind, the sun, or tomorrow."
+   ;; Section-heading meta rows (the DM Mono label beside each section
+   ;; title) plus the hero feels-like label, which the original renders
+   ;; before a <strong> value.
+   :hero.feels-like-label "Feels like"
+   :trend.meta "next hours"
+   :rain.meta "hour by hour"
+   :dew.meta "at a glance"
+   :sun.meta "sunrise to sunset"
+   :outlook.meta "3 days"
+   :uv.meta "UV forecast"
+   :air.meta "live AQI"
    :footer.version "Version {version}"
    :footer.open-meteo "Forecasts by Open-Meteo"
    :footer.support "Support on Ko-fi"
