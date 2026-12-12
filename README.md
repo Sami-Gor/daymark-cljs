@@ -258,7 +258,7 @@ scripts/               Babashka build and verification scripts
 
 ## Licence
 
-This repository does **not** contain a licence file, so no licence is granted for this code yet. The previous tree, [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark), is MIT-licensed. A licence decision for this repository is still outstanding — see the note in the commit that added this README.
+This repository does **not** contain a licence file, so no licence is granted for this code yet. The previous tree, [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark), is MIT-licensed. A licence decision for this repository is still outstanding.
 
 Bundled third-party components keep their own upstream terms regardless: GeoNames data (CC BY 4.0), the Kokoro runtime, model and `bm_fable` voice assets, sherpa-onnx and the Parakeet model, and the self-hosted fonts. Weather data by [Open-Meteo](https://open-meteo.com).
 
