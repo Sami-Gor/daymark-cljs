@@ -92,7 +92,7 @@
     [:section.hero-grid {:aria-labelledby "place-title"}
      [:div.hero-location
       [:h1.place-name {:id "place-title"} (place-title @(rf/subscribe [:place]) locale)]
-      [:p.date-line (or (i18n/format-date (:time current) locale) "")]]
+      [:p.date-line (or (i18n/format-date (:time current) locale) (text locale :common.today))]]
      [:div.temp-block
       [:p.hero-temp
        [:span.temp-value (temp (:temperature current) unit)]
