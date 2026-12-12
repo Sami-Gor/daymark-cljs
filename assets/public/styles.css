@@ -244,12 +244,25 @@ h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
 
 .chart, .sun-arc { width: 100%; height: auto; display: block; }
 
+.plot-baseline { stroke: var(--line); stroke-width: 1; }
 .bar { fill: var(--temp-fill); }
-.bar.peak { fill: var(--accent); }
-.arc { fill: none; stroke: var(--sun-fill); stroke-width: 2; }
-.sun-dot { fill: var(--sun-fill); stroke: var(--card); }
-.track { fill: var(--well); stroke: var(--line); }
+.bar.peak { fill: var(--accent); stroke: var(--accent); stroke-width: 1.5; }
+.horizon { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
+.arc { fill: none; stroke: var(--sun-fill); stroke-width: 2.5; }
+.sun-dot { fill: var(--sun-fill); stroke: var(--card); stroke-width: 2; }
+.track { fill: var(--well); stroke: var(--line); stroke-width: 1; }
 .fill { fill: var(--rain-fill); }
+.rain-meter { width: 100%; height: 14px; display: block; }
+.rain-row li.is-peak strong { color: var(--rain); }
+.scale { width: 100%; height: auto; display: block; margin: 0.85rem 0 0.15rem; }
+.scale-marker { fill: var(--ink); }
+.uv-low, .aq-good { fill: var(--chip-green); }
+.uv-moderate, .aq-moderate { fill: var(--chip-amber); }
+.uv-high, .aq-sensitive { fill: var(--chip-orange); }
+.uv-very-high, .aq-unhealthy { fill: var(--chip-red); }
+.uv-extreme { fill: var(--chip-violet); }
+.aq-very-unhealthy { fill: var(--chip-purple); }
+.aq-hazardous { fill: var(--chip-maroon); }
 
 .hour-labels, .days, .rain-row, .risks {
   list-style: none;
@@ -353,7 +366,52 @@ h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
   border-radius: 0.7rem;
 }
 
-.risk { margin-top: 0.8rem; }
+.kicker {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.badge.uv-low, .badge.aq-good, .badge.dew-comfortable { background: var(--tint-green); color: var(--ink-green); }
+.badge.uv-moderate, .badge.aq-moderate, .badge.dew-slightly-humid, .badge.risk-moderate { background: var(--tint-amber); color: var(--ink-amber); }
+.badge.uv-high, .badge.aq-sensitive, .badge.dew-humid, .badge.risk-high { background: var(--tint-orange); color: var(--ink-orange); }
+.badge.uv-very-high, .badge.aq-unhealthy, .badge.dew-very-humid, .badge.risk-severe { background: var(--tint-red); color: var(--ink-red); }
+.badge.uv-extreme { background: var(--tint-violet); color: var(--ink-violet); }
+.badge.aq-very-unhealthy { background: var(--tint-purple); color: var(--ink-purple); }
+.badge.aq-hazardous { background: var(--tint-maroon); color: var(--ink-maroon); }
+.badge.dew-dry { background: var(--tint-blue); color: var(--ink-blue); }
+.badge.dew-muggy { background: var(--tint-rose); color: var(--ink-rose); }
+.badge.uv-unavailable, .badge.aq-unavailable, .badge.dew-unavailable { background: var(--well); color: var(--muted); }
+
+.uv-window {
+  padding-left: 0.7rem;
+  border-left: 4px solid var(--accent);
+}
+
+li.risk {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border-left: 4px solid var(--line);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+li.risk.risk-moderate { border-left-color: var(--chip-amber); }
+li.risk.risk-high { border-left-color: var(--chip-orange); }
+li.risk.risk-severe { border-left-color: var(--chip-red); }
 
 .status { margin: 0.8rem 0; }
 

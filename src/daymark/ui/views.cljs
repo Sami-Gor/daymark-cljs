@@ -108,7 +108,8 @@
         [:span (text locale (:label-key cue))]])]))
 
 (defn- trend-bars [hours lowest highest peak-index]
-  [:svg.chart {:view-box "0 0 250 90" :role "img"}
+  [:svg.chart {:view-box "0 0 250 90" :aria-hidden "true" :focusable "false"}
+   [:line.plot-baseline {:x1 "8" :y1 "78" :x2 "242" :y2 "78"}]
    (for [[index hour] (map-indexed vector hours)]
      (let [height (if (and lowest highest)
                     (bar-height (:temperature hour) lowest highest)
@@ -144,21 +145,37 @@
         (trend-labels locale unit hours (:peak-index trend))])]))
 
 (defn- rain-card [locale rain]
-  [:section.card
-   [:h2 (text locale :rain.title)]
-   [:ol.rain-row
-    (for [[index hour] (map-indexed vector (:hours rain))]
-      (let [pop (or (:precipitation-probability hour) 0)]
-        [:li {:key index}
-         [:span (clock (:time hour) locale)]
-         [:span.rain-track {:aria-hidden "true"}
-          [:svg {:view-box "0 0 100 8" :width "100%" :height "8"}
-           [:rect {:x 0 :y 2 :width 100 :height 4 :rx 2 :class "track"}]
-           [:rect {:x 0 :y 2 :width (max 0 (min 100 pop)) :height 4 :rx 2 :class "fill"}]]]
-         [:strong (str (if (domain/finite? (:precipitation-probability hour))
-                         (js/Math.round (:precipitation-probability hour))
-                         "—")
-                       "%")]]))]])
+  (let [hours (:hours rain)
+        peak (:peak rain)
+        peak-index (when (and (domain/finite? peak) (pos? peak))
+                     (first (keep-indexed
+                             (fn [index hour]
+                               (when (= peak (:precipitation-probability hour)) index))
+                             hours)))
+        peak-hour (when peak-index (nth hours peak-index))]
+    [:section.card
+     [:h2 (text locale :rain.title)]
+     (if peak-hour
+       [:p.rain-summary
+        (text-with locale :rain.peak-at
+                   {:value (js/Math.round peak)
+                    :time (clock (:time peak-hour) locale)})]
+       [:p.rain-summary (text locale :rain.none)])
+     [:ol.rain-row
+      (for [[index hour] (map-indexed vector hours)]
+        (let [pop (or (:precipitation-probability hour) 0)]
+          [:li {:key index :class (when (= index peak-index) "is-peak")}
+           [:span (clock (:time hour) locale)]
+           [:svg.rain-meter {:view-box "0 0 100 14" :width "100%" :height "14"
+                             :aria-hidden "true" :focusable "false"}
+            [:rect.track {:x 1 :y 3 :width 98 :height 8 :rx 4}]
+            [:rect.fill {:x 1 :y 3
+                         :width (max 0 (min 98 (* 0.98 pop)))
+                         :height 8 :rx 4}]]
+           [:strong (str (if (domain/finite? (:precipitation-probability hour))
+                           (js/Math.round (:precipitation-probability hour))
+                           "—")
+                         "%")]]))]]))
 
 (defn- outlook-card [locale unit days]
   [:section.card
@@ -179,6 +196,48 @@
           (when-let [gusts (domain/display-wind (:wind-gusts day) unit)]
             [:span (text-with locale :outlook.gusts {:value gusts})])]]))]])
 
+(defn- label-tail [k]
+  (when (keyword? k)
+    (last (str/split (name k) #"\."))))
+
+(defn- uv-pos [value]
+  (when (domain/finite? value)
+    (max 0 (min 100 (* 100 (/ value 12))))))
+
+(def ^:private aqi-edges [0 50 100 150 200 300 500])
+
+(defn- aqi-pos [value]
+  (when (domain/finite? value)
+    (let [v (max 0 (min 500 value))
+          idx (or (first (keep-indexed
+                          (fn [index edge]
+                            (when (and (< index 6)
+                                       (>= v edge)
+                                       (<= v (nth aqi-edges (inc index))))
+                              index))
+                          aqi-edges))
+                  5)
+          start (nth aqi-edges idx)
+          end (nth aqi-edges (inc idx))
+          frac (/ (- v start) (max 1 (- end start)))]
+      (* 100 (/ (+ idx frac) 6)))))
+
+(defn- band-scale [bands pos class-prefix]
+  (let [count-bands (count bands)
+        gap 1.4
+        width (/ (- 100 (* (dec count-bands) gap)) count-bands)]
+    [:svg.scale {:view-box "0 0 100 22" :aria-hidden "true" :focusable "false"}
+     (for [[index band] (map-indexed vector bands)]
+       ^{:key (name band)}
+       [:rect {:x (* index (+ width gap))
+               :y 12
+               :width width
+               :height 6
+               :rx 3
+               :class (str class-prefix (name band))}])
+     (when (number? pos)
+       [:circle.scale-marker {:cx pos :cy 5 :r 3}])]))
+
 (defn- uv-card [locale uv]
   [:section.card
    [:h2 (text locale :uv.title)]
@@ -187,7 +246,9 @@
     [:strong (if (domain/finite? (:current uv))
                (str (if (integer? (:current uv)) (:current uv) (.toFixed (:current uv) 1)))
                "—")]
-    [:span (text locale (:label-key uv))]]
+    [:span {:class (str "badge uv-" (name (or (:level uv) :unavailable)))}
+     (text locale (:label-key uv))]]
+   (band-scale [:low :moderate :high :very-high :extreme] (uv-pos (:current uv)) "uv-")
    [:p (text locale (:guide-key uv))]
    [:h3 (text locale :uv.hours)]
    [:ol.hour-labels
@@ -204,11 +265,12 @@
        [:span (if (:label-key day) (text locale (:label-key day)) (:date day))]
        [:strong (if (domain/finite? (:uv-max day)) (str (js/Math.round (:uv-max day))) "—")]])]
    [:h3 (text locale :uv.protection)]
-   [:p (case (:status (:protection uv))
-         :window (text-with locale :uv.window {:start (clock (:start (:protection uv)) locale)
-                                               :end (clock (:end (:protection uv)) locale)})
-         :none (text locale :uv.protection-none)
-         (text locale :uv.protection-unavailable))]])
+   [:p {:class (when (= :window (:status (:protection uv))) "uv-window")}
+    (case (:status (:protection uv))
+      :window (text-with locale :uv.window {:start (clock (:start (:protection uv)) locale)
+                                            :end (clock (:end (:protection uv)) locale)})
+      :none (text locale :uv.protection-none)
+      (text locale :uv.protection-unavailable))]])
 
 (defn- sun-dot [progress]
   (let [angle (* js/Math.PI (- 1 progress))
@@ -230,9 +292,10 @@
      [:p (text locale :sun.unavailable)]
      (let [dot (sun-dot (:progress sun))]
        [:div
-        [:svg.sun-arc {:view-box "0 0 200 110" :role "img" :aria-label (text locale :sun.title)}
-         [:path {:d "M16 96 A84 84 0 0 1 184 96" :fill "none" :class "arc"}]
-         [:circle (assoc dot :r 6 :class "sun-dot")]]
+        [:svg.sun-arc {:view-box "0 0 200 110" :aria-hidden "true" :focusable "false"}
+         [:line.horizon {:x1 "16" :y1 "96" :x2 "184" :y2 "96"}]
+         [:path.arc {:d "M16 96 A84 84 0 0 1 184 96" :fill "none"}]
+         [:circle.sun-dot (assoc dot :r 6)]]
         [:dl.sun-facts
          [:div [:dt (text locale :sun.sunrise)] [:dd (clock (:sunrise sun) locale)]]
          [:div [:dt (text locale :sun.solar-noon)]
@@ -249,7 +312,7 @@
 
 (defn- pollutant [locale label-key value]
   [:div
-   [:dt (text locale label-key)]
+   [:dt.kicker (text locale label-key)]
    [:dd (if (domain/finite? value)
           (str (if (< value 10) (.toFixed value 1) (js/Math.round value)) " " (text locale :air.unit))
           "—")]])
@@ -264,7 +327,11 @@
        [:strong (if (domain/finite? (:us-aqi (:reading air)))
                    (str (js/Math.round (:us-aqi (:reading air))))
                    "—")]
-       [:span (text locale (:label-key air))]]
+       [:span {:class (str "badge aq-" (or (label-tail (:label-key air)) "unavailable"))}
+        (text locale (:label-key air))]]
+      (band-scale [:good :moderate :sensitive :unhealthy :very-unhealthy :hazardous]
+                  (aqi-pos (:us-aqi (:reading air)))
+                  "aq-")
       [:p (text locale (:context-key air))]
       [:dl.pollutants
        (pollutant locale :air.pm25 (:pm25 (:reading air)))
@@ -276,7 +343,7 @@
   (when regional
     [:section.card
      [:h2 (text locale :regional.title)]
-     [:p.eyebrow (text locale (:label-key regional))]
+     [:p.kicker (text locale (:label-key regional))]
      [:p.hero-temp.regional-temp (:shown regional)]
      [:p (case (:relation regional)
            :warmer (text-with locale :regional.warmer {:delta (domain/display-delta (:delta regional) unit)})
@@ -289,7 +356,11 @@
    (if (= (:label-key dew) :dew.unavailable)
      [:p (text locale :dew.unavailable)]
      [:div
-      [:p.hero-meta (temp (:dew-point dew) unit) " · " (text locale (:label-key dew))]
+      [:p.hero-meta
+       (temp (:dew-point dew) unit)
+       " · "
+       [:span {:class (str "badge dew-" (or (label-tail (:label-key dew)) "unavailable"))}
+        (text locale (:label-key dew))]]
       [:p (text-with locale :dew.humidity
                      {:value (if (domain/finite? (:humidity dew))
                                (js/Math.round (:humidity dew))
@@ -303,11 +374,13 @@
      [:p (text locale :risks.none)]
      [:ul.risks
       (for [risk risks]
-        [:li.risk {:key (str (:hazard risk) "-" (name (:severity risk)))}
+        [:li {:key (str (:hazard risk) "-" (name (:severity risk)))
+              :class (str "risk risk-" (name (:severity risk)))}
          [:p
           [:strong (text locale (:title-key risk))]
           " · "
-          [:span (text locale (keyword (str "risks.severity." (name (:severity risk)))))]]
+          [:span {:class (str "badge risk-" (name (:severity risk)))}
+           (text locale (keyword (str "risks.severity." (name (:severity risk)))))]]
          [:p (text-with locale (:summary-key risk)
                         (update (:params risk)
                                 :start #(clock % locale)

@@ -37,6 +37,8 @@
    :trend.title "Próximas horas"
    :trend.peak "Máx."
    :rain.title "Probabilidad de lluvia"
+   :rain.peak-at "La probabilidad más alta es del {value} % a las {time}."
+   :rain.none "Sin lluvia en estas horas."
    :outlook.title "Tres días"
    :outlook.today "Hoy"
    :outlook.tomorrow "Mañana"
