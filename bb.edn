@@ -16,11 +16,24 @@
   {:doc "Verify SHA-256 pins and allow-list for Kokoro and Parakeet assets"
    :task (shell "bb scripts/verify-model-pins.bb")}
 
+  check:size
+  {:doc "Report raw, gzip, and brotli sizes for the web shell and any Android packages"
+   :task (shell "bb scripts/measure-size.bb")}
+
+  dev
+  {:doc "Start the shadow-cljs development server"
+   :task (shell "npx shadow-cljs watch app")}
+
   test:unit
   {:doc "Run ClojureScript unit tests"
    :task (do
            (shell "npx shadow-cljs compile node-test")
            (shell "node target/node-test.js"))}
+
+  test:e2e:pwa
+  {:doc "Playwright tests for the production PWA"
+   :depends [build:web]
+   :task (shell "npx playwright test")}
 
   build:web
   {:doc "Produce production PWA bundle with strict security headers"
@@ -35,5 +48,5 @@
            (shell {:dir "android"} "./gradlew :app:bundleRelease"))}
 
   release
-  {:doc "Full verification + Web PWA + signed Android release bundle"
-   :depends [check:privacy test:unit build:android]}}}
+  {:doc "Privacy, models, unit tests, PWA, Playwright, Android bundle, and size report"
+   :depends [check:privacy check:models test:unit test:e2e:pwa build:android check:size]}}}

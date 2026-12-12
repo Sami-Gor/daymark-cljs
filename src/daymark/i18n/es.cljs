@@ -167,4 +167,5 @@
    :voice.answer.wind "El viento es de {value}."
    :voice.answer.sun "El amanecer es a las {sunrise} y el atardecer a las {sunset}."
    :voice.answer.outlook "{day}: {condition}, {high} y {low}."
-   :voice.answer.unknown "Puedo hablar de la temperatura, la lluvia, el UV, el aire, el viento, el sol o mañana."})
+   :voice.answer.unknown "Puedo hablar de la temperatura, la lluvia, el UV, el aire, el viento, el sol o mañana."
+   :privacy.link "Privacidad"})

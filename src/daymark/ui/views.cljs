@@ -320,4 +320,7 @@
         (air-card locale @(rf/subscribe [:air]))
         (regional-card locale unit @(rf/subscribe [:regional]))
         (dew-card locale unit @(rf/subscribe [:dew]))
-        (risks-card locale @(rf/subscribe [:risks]))])]))
+        (risks-card locale @(rf/subscribe [:risks]))])
+     [:footer.site-footer
+      [:a {:href (str "/privacy/" (name locale) ".html")}
+       (text locale :privacy.link)]]]))

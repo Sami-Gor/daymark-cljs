@@ -1,91 +1,167 @@
 #!/usr/bin/env bb
 (ns verify-privacy-invariants
-  (:require [clojure.string :as str]
-            [babashka.fs :as fs]))
+  (:require [babashka.fs :as fs]
+            [clojure.string :as str]))
 
 (def errors (atom []))
 (defn fail! [msg] (swap! errors conj msg))
+
+(def storage-file "src/daymark/privacy/storage.cljs")
+(def open-meteo-connect
+  #{"https://api.open-meteo.com"
+    "https://air-quality-api.open-meteo.com"
+    "https://geocoding-api.open-meteo.com"})
+(def cdn-hosts
+  ["fonts.googleapis.com"
+   "fonts.gstatic.com"
+   "cdn.jsdelivr.net"
+   "unpkg.com"
+   "cdnjs.cloudflare.com"
+   "ajax.googleapis.com"
+   "use.typekit.net"
+   "bootstrapcdn.com"])
+(def speech-tokens
+  ["speechSynthesis"
+   "SpeechRecognition"
+   "webkitSpeechRecognition"
+   "TextToSpeech"
+   "android.speech.tts"
+   "android.speech.SpeechRecognizer"])
+(def tracker-tokens
+  ["firebase"
+   "sentry"
+   "mixpanel"
+   "posthog"
+   "google-analytics"
+   "googletagmanager"])
+(def backup-domains ["root" "file" "database" "sharedpref" "external"])
+(def merged-manifests
+  ["android/app/build/intermediates/merged_manifests/release/processReleaseMainManifest/AndroidManifest.xml"
+   "android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml"
+   "android/app/build/intermediates/merged_manifest/release/AndroidManifest.xml"])
 
 (defn- grants-fine-location? [element]
   (and (str/includes? element "ACCESS_FINE_LOCATION")
        (not (str/includes? element "tools:node=\"remove\""))))
 
-;; 1. AndroidManifest.xml invariants (checked whenever android/ is present)
-(let [manifest "android/app/src/main/AndroidManifest.xml"]
-  (when (fs/exists? manifest)
-    (let [xml (slurp manifest)]
-      (when (some grants-fine-location? (re-seq #"<uses-permission\b[^>]*>" xml))
-        (fail! "PRIVACY VIOLATION: ACCESS_FINE_LOCATION is granted in AndroidManifest.xml"))
-      (when-not (str/includes? xml "android.permission.ACCESS_COARSE_LOCATION")
-        (fail! "PRIVACY VIOLATION: ACCESS_COARSE_LOCATION missing in AndroidManifest.xml"))
-      (when-not (str/includes? xml "android.permission.RECORD_AUDIO")
-        (fail! "PRIVACY VIOLATION: RECORD_AUDIO missing in AndroidManifest.xml"))
-      (when-not (str/includes? xml "android:allowBackup=\"false\"")
-        (fail! "PRIVACY VIOLATION: android:allowBackup=\"false\" missing in AndroidManifest.xml"))
-      (when-not (str/includes? xml "android:dataExtractionRules=\"@xml/data_extraction_rules\"")
-        (fail! "PRIVACY VIOLATION: dataExtractionRules missing in AndroidManifest.xml")))))
+(defn- without-fine-removals [xml]
+  (str/replace xml
+               #"<uses-permission\b[^>]*ACCESS_FINE_LOCATION[^>]*tools:node=\"remove\"[^>]*/?>|<uses-permission\b[^>]*tools:node=\"remove\"[^>]*ACCESS_FINE_LOCATION[^>]*/?>"
+               ""))
 
-;; 2. Backup & D2D extraction rules must exclude everything
-(doseq [f ["android/app/src/main/res/xml/backup_rules.xml"
-           "android/app/src/main/res/xml/data_extraction_rules.xml"]]
-  (when (fs/exists? f)
-    (let [xml (slurp f)]
-      (when-not (str/includes? xml "<exclude")
-        (fail! (str "PRIVACY VIOLATION: " f " does not contain <exclude rules"))))))
+(defn- check-source-manifest [xml]
+  (when (str/includes? (without-fine-removals xml) "ACCESS_FINE_LOCATION")
+    (fail! "PRIVACY VIOLATION: ACCESS_FINE_LOCATION is granted in AndroidManifest.xml"))
+  (when (some grants-fine-location? (re-seq #"<uses-permission\b[^>]*>" xml))
+    (fail! "PRIVACY VIOLATION: ACCESS_FINE_LOCATION is granted in AndroidManifest.xml"))
+  (doseq [[needle message]
+          [["android.permission.ACCESS_COARSE_LOCATION" "ACCESS_COARSE_LOCATION missing in AndroidManifest.xml"]
+           ["android.permission.RECORD_AUDIO" "RECORD_AUDIO missing in AndroidManifest.xml"]
+           ["android:allowBackup=\"false\"" "android:allowBackup=\"false\" missing in AndroidManifest.xml"]
+           ["android:dataExtractionRules=\"@xml/data_extraction_rules\"" "dataExtractionRules missing in AndroidManifest.xml"]
+           ["android:fullBackupContent=\"@xml/backup_rules\"" "fullBackupContent missing in AndroidManifest.xml"]]]
+    (when-not (str/includes? xml needle)
+      (fail! (str "PRIVACY VIOLATION: " message)))))
 
-;; 3. Strict CSP in _headers
-(let [headers "assets/public/_headers"]
-  (if-not (fs/exists? headers)
-    (fail! "SECURITY VIOLATION: assets/public/_headers is missing")
-    (let [h (slurp headers)]
-      (doseq [directive ["default-src 'none'"
-                         "script-src 'self'"
-                         "frame-ancestors 'none'"]]
-        (when-not (str/includes? h directive)
-          (fail! (str "SECURITY VIOLATION: Missing CSP directive: " directive)))))))
+(defn- check-merged-manifest [path xml]
+  (when (str/includes? xml "ACCESS_FINE_LOCATION")
+    (fail! (str "PRIVACY VIOLATION: ACCESS_FINE_LOCATION found in merged manifest " path)))
+  (when-not (str/includes? xml "android:allowBackup=\"false\"")
+    (fail! (str "PRIVACY VIOLATION: android:allowBackup=\"false\" missing in merged manifest " path))))
 
-;; 4. Ban browser Speech APIs, trackers, and unauthorized third-party hosts in src/
-(doseq [file (fs/glob "src" "**/*.{cljs,clj,js,ts}")]
-  (let [content (slurp (str file))]
-    (doseq [banned ["speechSynthesis"
-                    "SpeechRecognition"
-                    "webkitSpeechRecognition"
-                    "TextToSpeech"
-                    "firebase"
-                    "sentry"
-                    "mixpanel"
-                    "posthog"
-                    "google-analytics"
-                    "googletagmanager"]]
+(defn- check-backup [path]
+  (if-not (fs/exists? path)
+    (fail! (str "PRIVACY VIOLATION: missing " path))
+    (let [xml (slurp path)]
+      (when (str/includes? xml "<include")
+        (fail! (str "PRIVACY VIOLATION: " path " contains an <include rule")))
+      (doseq [domain backup-domains]
+        (when-not (str/includes? xml (str "domain=\"" domain "\""))
+          (fail! (str "PRIVACY VIOLATION: " path " does not exclude domain " domain)))))))
+
+(defn- csp-text [path text]
+  (or (when-let [header (re-find #"Content-Security-Policy:\s*([^\n\"]+)" text)]
+        (second header))
+      (when-let [meta (re-find #"content=\"([^\"]*default-src[^\"]*)\"" text)]
+        (second meta))
+      (do (fail! (str "SECURITY VIOLATION: no Content-Security-Policy in " path))
+          "")))
+
+(defn- connect-sources [csp]
+  (when-let [match (re-find #"connect-src\s+([^;]+)" csp)]
+    (->> (str/split (str/trim (second match)) #"\s+")
+         (remove str/blank?)
+         set)))
+
+(defn- check-csp [path]
+  (if-not (fs/exists? path)
+    (fail! (str "SECURITY VIOLATION: " path " is missing"))
+    (let [text (slurp path)
+          csp (csp-text path text)]
+      (doseq [directive ["default-src 'none'" "script-src 'self'"]]
+        (when-not (str/includes? csp directive)
+          (fail! (str "SECURITY VIOLATION: " path " is missing CSP directive " directive))))
+      (when (str/includes? text "unsafe-eval")
+        (fail! (str "SECURITY VIOLATION: " path " allows unsafe-eval")))
+      (doseq [host cdn-hosts]
+        (when (str/includes? text host)
+          (fail! (str "SECURITY VIOLATION: " path " references external host " host))))
+      (let [sources (connect-sources csp)]
+        (when-not (= sources open-meteo-connect)
+          (fail! (str "SECURITY VIOLATION: " path " connect-src must be only Open-Meteo, found " sources)))))))
+
+(defn- scan-file [file]
+  (let [path (str file)
+        content (slurp path)
+        storage? (str/ends-with? path storage-file)]
+    (doseq [banned (concat speech-tokens tracker-tokens)]
       (when (str/includes? content banned)
-        (fail! (str "INVARIANT VIOLATION in " file ": forbidden token '" banned "'"))))))
+        (fail! (str "INVARIANT VIOLATION in " path ": forbidden token '" banned "'"))))
+    (when (str/includes? content "document.cookie")
+      (fail! (str "INVARIANT VIOLATION in " path ": cookies are forbidden")))
+    (when (and (not storage?)
+               (or (str/includes? content "localStorage")
+                   (str/includes? content "sessionStorage")))
+      (fail! (str "INVARIANT VIOLATION in " path ": browser storage is only allowed in " storage-file)))))
 
-;; 5. Native speech and trackers stay out of the Android sources
-(when (fs/exists? "android/app/src/main/java")
-  (doseq [file (fs/glob "android/app/src/main/java" "**/*.{java,kt}")]
-    (let [content (slurp (str file))]
-      (doseq [banned ["android.speech.tts"
-                      "android.speech.SpeechRecognizer"
-                      "firebase"
-                      "sentry"
-                      "mixpanel"
-                      "posthog"
-                      "google-analytics"
-                      "googletagmanager"]]
-        (when (str/includes? content banned)
-          (fail! (str "INVARIANT VIOLATION in " file ": forbidden token '" banned "'")))))))
+;; 1. Source manifest, then any merged release manifest that a local or CI build produced.
+(let [manifest "android/app/src/main/AndroidManifest.xml"]
+  (if-not (fs/exists? manifest)
+    (fail! "PRIVACY VIOLATION: AndroidManifest.xml is missing")
+    (check-source-manifest (slurp manifest))))
 
-;; 6. Ensure service worker never caches Open-Meteo responses
+(doseq [path merged-manifests
+        :when (fs/exists? path)]
+  (check-merged-manifest path (slurp path)))
+
+;; 2. Backup and device-transfer rules exclude every domain and include nothing.
+(doseq [path ["android/app/src/main/res/xml/backup_rules.xml"
+              "android/app/src/main/res/xml/data_extraction_rules.xml"]]
+  (check-backup path))
+
+;; 3. Strict CSP on the static host file and the document policy.
+(check-csp "assets/public/_headers")
+(when-not (str/includes? (slurp "assets/public/_headers") "frame-ancestors 'none'")
+  (fail! "SECURITY VIOLATION: assets/public/_headers is missing CSP directive frame-ancestors 'none'"))
+(check-csp "assets/public/index.html")
+
+;; 4. Speech APIs, trackers, cookies, and storage boundaries.
+(doseq [file (concat (fs/glob "src" "**/*.{cljs,clj,js,ts}")
+                     (when (fs/exists? "android/app/src/main/java")
+                       (fs/glob "android/app/src/main/java" "**/*.{java,kt}")))]
+  (scan-file file))
+
+;; 5. The service worker must bypass live Open-Meteo responses.
 (let [sw "assets/public/sw.js"]
-  (when (fs/exists? sw)
-    (let [js (slurp sw)]
-      (when-not (str/includes? js "open-meteo.com")
-        (fail! "OFFLINE INVARIANT: sw.js must explicitly bypass open-meteo.com requests")))))
+  (if-not (fs/exists? sw)
+    (fail! "OFFLINE INVARIANT: assets/public/sw.js is missing")
+    (when-not (str/includes? (slurp sw) "open-meteo.com")
+      (fail! "OFFLINE INVARIANT: sw.js must explicitly bypass open-meteo.com requests"))))
 
 (if (seq @errors)
   (do
     (binding [*out* *err*]
       (println "\n=== PRIVACY & SECURITY INVARIANT CHECK FAILED ===")
-      (doseq [e @errors] (println " -" e)))
+      (doseq [e (distinct @errors)] (println " -" e)))
     (System/exit 1))
   (println "OK: All Daymark privacy and security invariants verified."))

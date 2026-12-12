@@ -7,6 +7,9 @@ target/
 .clj-kondo/
 *.log
 .DS_Store
+playwright-report/
+test-results/
+blob-report/
 android/.gradle/
 android/build/
 android/app/build/

@@ -167,4 +167,5 @@
    :voice.answer.wind "Le vent est de {value}."
    :voice.answer.sun "Le lever est à {sunrise} et le coucher à {sunset}."
    :voice.answer.outlook "{day} : {condition}, {high} et {low}."
-   :voice.answer.unknown "Je peux parler de la température, de la pluie, des UV, de l'air, du vent, du soleil ou de demain."})
+   :voice.answer.unknown "Je peux parler de la température, de la pluie, des UV, de l'air, du vent, du soleil ou de demain."
+   :privacy.link "Confidentialité"})

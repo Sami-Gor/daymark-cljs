@@ -1,0 +1,15 @@
+appId: io.github.sami_gor.daymark
+---
+# Voice controls exist only on Android. The microphone prompt must not appear
+# at launch, and Ask Daymark is the only control that may request it.
+- launchApp
+- extendedWaitUntil:
+    visible: "On-device voice"
+    timeout: 20000
+- assertVisible: "Download voice models"
+- assertNotVisible: "Allow Daymark to record audio"
+- assertNotVisible: "While using the app"
+- tapOn:
+    text: "Ask Daymark"
+    optional: true
+- assertNotVisible: "Allow Daymark to record audio"

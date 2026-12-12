@@ -189,6 +189,14 @@ h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
   cursor: pointer;
 }
 
+.site-footer { margin-top: 2rem; font-size: 0.9rem; }
+.site-footer a { color: var(--accent); }
+
+.privacy { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+.privacy h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.03em; }
+.privacy h2 { margin-top: 1.6rem; }
+.privacy a { color: var(--accent); }
+
 .disclaimer {
   padding: 0.7rem 0.8rem;
   background: #f3efe7;

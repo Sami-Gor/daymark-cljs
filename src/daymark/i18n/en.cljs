@@ -167,4 +167,5 @@
    :voice.answer.wind "The wind is {value}."
    :voice.answer.sun "Sunrise is {sunrise} and sunset is {sunset}."
    :voice.answer.outlook "{day}: {condition}, {high} and {low}."
-   :voice.answer.unknown "I can talk about temperature, rain, UV, air, wind, the sun, or tomorrow."})
+   :voice.answer.unknown "I can talk about temperature, rain, UV, air, wind, the sun, or tomorrow."
+   :privacy.link "Privacy"})

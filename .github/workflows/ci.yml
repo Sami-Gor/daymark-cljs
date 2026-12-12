@@ -18,7 +18,46 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
-      - name: Enforce privacy & security invariants
+      - run: npx playwright install --with-deps chromium
+      - name: Enforce privacy and security invariants
         run: bb check:privacy
+      - name: Verify voice-model pins
+        run: bb check:models
+      - name: Unit tests
+        run: bb test:unit
       - name: Build production PWA bundle
         run: bb build:web
+      - name: Playwright PWA tests
+        run: bb test:e2e:pwa
+      - name: Size report
+        run: bb check:size
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          bb: 1.4.192
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform 36
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - run: npm ci
+      - name: Copy the web shell for Capacitor
+        run: bb sync-static
+      - run: npx cap sync android
+      - name: Merged manifest and Kotlin compile
+        working-directory: android
+        run: ./gradlew :app:processReleaseMainManifest :app:compileReleaseKotlin
+      - name: Privacy check, including the merged release manifest
+        run: bb check:privacy
