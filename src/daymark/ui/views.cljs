@@ -89,18 +89,23 @@
         :unavailable (text locale :search.unavailable))])])
 
 (defn- hero [locale unit forecast cue]
-  (let [current (:current forecast)]
+  (let [current (:current forecast)
+        condition (or (domain/condition-key (:weather-code current)) :conditions.changeable)]
     [:section.hero
      [:h1.place-name (place-title @(rf/subscribe [:place]) locale)]
      [:p.hero-temp
       [:span.temp-value (temp (:temperature current) unit)]
       [:sup.temp-unit (if (= unit :f) "F" "C")]]
-     [:p.hero-meta
-      (text locale (or (domain/condition-key (:weather-code current)) :conditions.changeable))
-      " · "
-      (text-with locale :hero.feels-like {:value (temp (:feels-like current) unit)})]
+     [:p.hero-meta.condition-row
+      (icons/condition-icon condition)
+      [:span
+       (text locale condition)
+       " · "
+       (text-with locale :hero.feels-like {:value (temp (:feels-like current) unit)})]]
      (when cue
-       [:p.cue (str (apply str (:emojis cue)) " " (text locale (:label-key cue)))])]))
+       [:p.cue
+        [:span.cue-icons (icons/cue-icons cue)]
+        [:span (text locale (:label-key cue))]])]))
 
 (defn- trend-bars [hours lowest highest peak-index]
   [:svg.chart {:view-box "0 0 250 90" :role "img"}
@@ -160,16 +165,19 @@
    [:h2 (text locale :outlook.title)]
    [:ol.days
     (for [day days]
-      [:li.day {:key (:date day)}
-       [:span (text locale (or (:label-key day) :outlook.today))]
-       [:span (text locale (or (domain/condition-key (:weather-code day)) :conditions.changeable))]
-       [:strong (str (temp (:temp-max day) unit) " / " (temp (:temp-min day) unit))]
-       [:span.muted (text-with locale :outlook.precip
-                               {:value (if (domain/finite? (:precipitation-probability day))
-                                         (js/Math.round (:precipitation-probability day))
-                                         "—")})]
-       (when-let [gusts (domain/display-wind (:wind-gusts day) unit)]
-         [:span.muted (text-with locale :outlook.gusts {:value gusts})])])]])
+      (let [condition (or (domain/condition-key (:weather-code day)) :conditions.changeable)]
+        [:li.day {:key (:date day)}
+         [:span.day-icon (icons/condition-icon condition)]
+         [:span (text locale (or (:label-key day) :outlook.today))]
+         [:span (text locale condition)]
+         [:strong (str (temp (:temp-max day) unit) " / " (temp (:temp-min day) unit))]
+         [:span.day-extra.muted
+          [:span (text-with locale :outlook.precip
+                            {:value (if (domain/finite? (:precipitation-probability day))
+                                      (js/Math.round (:precipitation-probability day))
+                                      "—")})]
+          (when-let [gusts (domain/display-wind (:wind-gusts day) unit)]
+            [:span (text-with locale :outlook.gusts {:value gusts})])]]))]])
 
 (defn- uv-card [locale uv]
   [:section.card
