@@ -95,22 +95,23 @@ jobs:
       - run: npm ci
 
       - name: Check Cloudflare credentials
+        id: creds
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          missing=0
+          missing=""
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "::error title=Missing CLOUDFLARE_API_TOKEN::Add an Actions secret named CLOUDFLARE_API_TOKEN holding a Cloudflare API token with the 'Cloudflare Pages: Edit' permission (README → Deploy)."
-            missing=1
+            missing="$missing CLOUDFLARE_API_TOKEN"
           fi
           if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "::error title=Missing CLOUDFLARE_ACCOUNT_ID::Add an Actions secret named CLOUDFLARE_ACCOUNT_ID with the account ID shown in the Cloudflare dashboard (README → Deploy)."
-            missing=1
+            missing="$missing CLOUDFLARE_ACCOUNT_ID"
           fi
-          if [ "$missing" -ne 0 ]; then
-            echo "Refusing to deploy without Cloudflare credentials. Nothing was uploaded."
-            exit 1
+          if [ -n "$missing" ]; then
+            echo "::warning title=Cloudflare credentials missing::Skipping the deploy step — missing:${missing}. Add them under Settings → Secrets and variables → Actions (README → Deploy). Nothing was uploaded."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build production PWA bundle
@@ -129,6 +130,7 @@ jobs:
 
       - name: Deploy to Cloudflare Pages
         id: deploy
+        if: steps.creds.outputs.deploy == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
