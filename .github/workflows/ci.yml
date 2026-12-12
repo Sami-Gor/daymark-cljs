@@ -70,3 +70,78 @@ jobs:
         run: ./gradlew :app:processReleaseMainManifest :app:compileReleaseKotlin
       - name: Privacy check, including the merged release manifest
         run: bb check:privacy
+
+  # Web deploy. Runs only for pushes to main, and only after the privacy, version,
+  # model-pin, unit, build and PWA-E2E gates in privacy-and-cljs have passed.
+  deploy-pages:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [privacy-and-cljs]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    concurrency:
+      # Serialise deploys; never cancel one that is already uploading.
+      group: deploy-pages-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          bb: 1.4.192
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+
+      - name: Check Cloudflare credentials
+        id: creds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            missing="$missing CLOUDFLARE_API_TOKEN"
+          fi
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          fi
+          if [ -n "$missing" ]; then
+            echo "::warning title=Cloudflare credentials missing::Skipping the deploy step — missing:${missing}. Add them under Settings → Secrets and variables → Actions (README → Deploy). Nothing was uploaded."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build production PWA bundle
+        run: bb build:web
+
+      - name: Verify deploy inputs
+        run: |
+          test -f dist/public/index.html || { echo "::error::dist/public/index.html is missing"; exit 1; }
+          test -f dist/public/_headers || { echo "::error::dist/public/_headers is missing"; exit 1; }
+          grep -q "default-src 'none'" dist/public/_headers || { echo "::error::CSP default-src 'none' is missing from dist/public/_headers"; exit 1; }
+          grep -q "script-src 'self'" dist/public/_headers || { echo "::error::CSP script-src 'self' is missing from dist/public/_headers"; exit 1; }
+          for page in en fr es; do
+            test -f "dist/public/privacy/${page}.html" || { echo "::error::dist/public/privacy/${page}.html is missing"; exit 1; }
+          done
+          echo "dist/public ready ($(du -sh dist/public | cut -f1))"
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: steps.creds.outputs.deploy == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '3.114.17'
+          command: pages deploy dist/public --project-name=daymark-weather --branch=main
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Deployment summary
+        if: steps.deploy.outputs.pages-deployment-alias-url != ''
+        run: |
+          echo "Deployed: ${{ steps.deploy.outputs.pages-deployment-alias-url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployment id: ${{ steps.deploy.outputs.pages-deployment-id }}" >> "$GITHUB_STEP_SUMMARY"

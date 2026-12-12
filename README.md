@@ -15,7 +15,7 @@ A calm, privacy-conscious weather app for the web (PWA) and Android. Current con
 **Latest:** [v3.0.0](https://github.com/Sami-Gor/daymark-cljs/releases/tag/v3.0.0) — the ClojureScript rewrite, `versionName 3.0.0` / `versionCode 6`.
 **Source:** https://github.com/Sami-Gor/daymark-cljs · **Previous tree:** https://github.com/Sami-Gor/daymark
 
-**Live app:** none for this repository yet. This tree is not deployed; `https://daymark-weather.pages.dev` still serves the previous React build from [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark). Run this one locally with `bb dev` (port 5173) or build it with `bb build:web` into `dist/public`.
+**Live app:** [`https://daymark-weather.pages.dev`](https://daymark-weather.pages.dev) is the Cloudflare Pages project (`daymark-weather`) this repository deploys to. Until the first deploy from this tree lands, that host still serves the previous React build from [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark). Run this one locally with `bb dev` (port 5173), build it with `bb build:web` into `dist/public`, or publish it with `bb deploy:web` — see [Deploy to Cloudflare Pages](#deploy-to-cloudflare-pages).
 
 [![Daymark on desktop and mobile](docs/images/daymark-hero.jpg)](docs/images/daymark-desktop.png)
 
@@ -175,6 +175,58 @@ bb build:web      # dist/public
 
 Output lands in `dist/public` — deploy it to any static host. `assets/public/_headers` ships a production security-header set (CSP, HSTS and friends) for hosts that honour it (Cloudflare Pages, Netlify); configure the same headers manually on hosts that don't.
 
+### Deploy to Cloudflare Pages
+
+Production is the Cloudflare Pages project **`daymark-weather`** at <https://daymark-weather.pages.dev>. The deploy uploads exactly what `bb build:web` produces — `dist/public`, including `_headers`, `sw.js`, the self-hosted fonts and the three privacy pages — and never a hand-edited bundle.
+
+Deployment never relaxes a gate. `bb deploy:web` runs `check:version`, `check:privacy`, `check:models`, `test:unit`, `test:e2e:pwa` and `build:web` first, then refuses to upload unless `dist/public/_headers` and `dist/public/index.html` exist. Wrangler's own telemetry is disabled for the command (`WRANGLER_SEND_METRICS=false`); no analytics, cookie or third-party script is added to the app.
+
+**One-off manual deploy** (a machine with Node 24, JDK 21, Babashka and Playwright browsers):
+
+```bash
+npx wrangler login      # once per machine, opens the browser
+bb deploy:web           # gates → build → upload to daymark-weather, branch main
+```
+
+`wrangler` is pinned in `devDependencies` (`3.114.17`) so the uploader is the same version locally and in CI. If you prefer not to install it, the equivalent is `npx --yes wrangler@3.114.17 pages deploy dist/public --project-name=daymark-weather --branch=main` after `bb build:web`.
+
+**Automatic deploy from CI.** On every push to `main`, the `deploy-pages` job in `.github/workflows/ci.yml` runs after `privacy-and-cljs` (version, privacy, model pins, unit tests, production build, Playwright PWA tests) and deploys with `cloudflare/wrangler-action@v3`. It is skipped on pull requests. Two repository secrets are required:
+
+| Secret | Value |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | API token with **Cloudflare Pages: Edit** (My Profile → API Tokens → Create Token → Custom token → Account → *Cloudflare Pages* → *Edit*; scope it to the account that owns `daymark-weather`). |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID from the Cloudflare dashboard (Workers & Pages → Overview, right-hand column). |
+
+Add them under **Settings → Secrets and variables → Actions → New repository secret**. Until both exist the job stops before building and fails with an explicit `Missing CLOUDFLARE_API_TOKEN` / `Missing CLOUDFLARE_ACCOUNT_ID` annotation — it never uploads a partial or unverified bundle, and it never falls back to an unauthenticated deploy.
+
+**One-time Cloudflare step: disconnect the old build.** The `daymark-weather` project was previously connected to the React repository. In **Cloudflare Pages → daymark-weather → Settings → Build & deployments**, disconnect that Git integration (or remove the `Sami-Gor/daymark` connection) and confirm the production branch is `main`. Otherwise a push to the old repository can deploy over this one, because both would target the same project and the same production branch. After the switch, deploys arrive only from `Sami-Gor/daymark-cljs` (CI or `bb deploy:web`).
+
+**Verify a deploy.** The security headers come from `dist/public/_headers`; if they are missing, the upload was made from the wrong directory or the file was not copied.
+
+```bash
+# Strict CSP and the rest of the header set must be served by Pages itself.
+curl -sI https://daymark-weather.pages.dev | tr -d '\r' | grep -iE '^(HTTP/|content-security-policy|strict-transport-security|x-content-type-options|referrer-policy|permissions-policy)'
+
+# The CSP line must start with default-src 'none' and scripts must be self-only.
+curl -sI https://daymark-weather.pages.dev | tr -d '\r' \
+  | grep -qi "content-security-policy: default-src 'none'; script-src 'self'" \
+  && echo "CSP ok" || echo "CSP MISSING - do not treat this deploy as live"
+
+# The three localized privacy pages must return 200.
+for page in en fr es; do
+  printf 'privacy/%s.html ' "$page"
+  curl -s -o /dev/null -w '%{http_code}\n' "https://daymark-weather.pages.dev/privacy/$page.html"
+done
+
+# The bundle itself must load, and the service worker must report this version
+# (CACHE_NAME is written from version.edn by bb sync:version).
+curl -s -o /dev/null -w 'js/main.js %{http_code}\n' https://daymark-weather.pages.dev/js/main.js
+curl -s https://daymark-weather.pages.dev/sw.js | grep -o "daymark-shell-v[0-9.]*"
+# expect: daymark-shell-v3.0.0
+```
+
+A deploy is good only when the CSP line above is present, all three privacy pages answer `200`, and the service worker reports the expected `daymark-shell-v…` version.
+
 ## Android app
 
 The Android build wraps the same web bundle in a Capacitor 8 shell (`android/`) with the native `DaymarkVoice` plugin and the coordinate-free widget. Native voice libraries are `arm64-v8a` only.
@@ -246,11 +298,11 @@ scripts/               Babashka build and verification scripts
 
 ## Releases & what's next
 
-**v3.0.0 — ClojureScript rewrite.** Published on this repository as a source release with no store binary attached: the rewrite keeps every original feature and the same privacy guarantees in a smaller, easier-to-maintain codebase. The Android build is prepared as `versionCode 6`, but the Play listing still serves the previous tree's 2.5.0 build, and no web deployment of this tree exists yet.
+**v3.0.0 — ClojureScript rewrite.** Published on this repository as a source release with no store binary attached: the rewrite keeps every original feature and the same privacy guarantees in a smaller, easier-to-maintain codebase. The Android build is prepared as `versionCode 6`, but the Play listing still serves the previous tree's 2.5.0 build. The web app deploys to the existing Cloudflare Pages project `daymark-weather` — see [Deploy to Cloudflare Pages](#deploy-to-cloudflare-pages); the first deploy from this tree replaces the previous React build behind the same URL.
 
 ## Known limitations
 
-- **No hosted deployment of this tree.** The PWA runs locally (`bb dev`, or `dist/public` on any static host). `https://daymark-weather.pages.dev` is the previous React build.
+- **The hosted build is gated on two repository secrets.** `deploy-pages` fails on `main` with an explicit message until `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are configured, and the old Git-connected build must be disconnected in Cloudflare Pages first — otherwise `Sami-Gor/daymark` can still deploy over the same project.
 - **Android only for voice and the widget.** The web/PWA bundle has no speech controls and does not invoke browser speech APIs; there is no browser widget.
 - **The voice pack is a download.** Hear today and Ask Daymark stay disabled until the on-demand asset pack is installed, and a sideloaded APK without Play cannot fetch it.
 - **`arm64-v8a` only** for the native voice libraries, so voice is unavailable on 32-bit and x86 devices.

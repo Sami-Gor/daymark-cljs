@@ -46,6 +46,15 @@
    :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
            (shell {:extra-env {"DAYMARK_VERSION" version}} "npx shadow-cljs release app"))}
 
+  deploy:web
+  {:doc "Deploy dist/public to Cloudflare Pages (project daymark-weather). Run `npx wrangler login` once, or set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Never relaxes the privacy or security gates: it runs them first."
+   :depends [check:version check:privacy check:models test:unit test:e2e:pwa build:web]
+   :task (do
+           (shell "test -f dist/public/_headers")
+           (shell "test -f dist/public/index.html")
+           (shell {:extra-env {"WRANGLER_SEND_METRICS" "false"}}
+                  "npx wrangler pages deploy dist/public --project-name=daymark-weather --branch=main"))}
+
   dev
   {:doc "Start the shadow-cljs development server"
    :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
