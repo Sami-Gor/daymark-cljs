@@ -440,6 +440,7 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
     }
     for (const card of promo) {
       expect(card.background, 'a promo card is painted with a gradient').toContain('gradient');
+      expect(card.border, 'a promo card edge is a 1px hairline, never 4px').toEqual(['1px', '1px', '1px', '1px']);
     }
   });
 
@@ -457,6 +458,11 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
       }),
     );
     expect(meta).toHaveLength(7);
+    // The exact strings and order from the original app (locales/en.ts).
+    expect(
+      meta.map((label) => label.text.toLowerCase()),
+      'section-meta strings and order must match the original',
+    ).toEqual(['next hours', 'hour by hour', 'at a glance', 'sunrise to sunset', '3 days', 'uv forecast', 'live aqi']);
     for (const label of meta) {
       expect(label.text.length, 'every section-meta label carries text').toBeGreaterThan(1);
       expect(label.family.startsWith('"DM Mono"') || label.family.startsWith('DM Mono')).toBe(true);
