@@ -7,9 +7,9 @@ after the visual-parity change (self-hosted fonts, original type scale). Origina
 
 | Artifact | Raw | Gzip | Brotli |
 |---|---:|---:|---:|
-| `dist/public/js/main.js` | 650536 | 173493 | 144367 |
-| `dist/public/styles.css` | 26206 | 6328 | 5339 |
-| `dist/public` | 778505 | 291037 | 260755 |
+| `dist/public/js/main.js` | 650536 | 173496 | 144441 |
+| `dist/public/styles.css` | 25982 | 6335 | 5341 |
+| `dist/public` | 778505 | 291039 | 260753 |
 
 The web shell now self-hosts the original Daymark typefaces (`assets/public/fonts/`,
 110 KB of woff2: Fraunces, Plus Jakarta Sans and two DM Mono weights). The
