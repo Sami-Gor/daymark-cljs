@@ -184,6 +184,104 @@ test('does not render the Android voice bar and registers the service worker', a
   }).toBe(true);
 });
 
+function channel(value: number) {
+  const scaled = value / 255;
+  return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+}
+
+function parseColor(input: string) {
+  const value = input.trim();
+  const hex = value.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const digits = hex[1];
+    return [parseInt(digits.slice(0, 2), 16), parseInt(digits.slice(2, 4), 16), parseInt(digits.slice(4, 6), 16)];
+  }
+  const rgb = value.match(/rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/i);
+  if (!rgb) throw new Error(`unparsed color ${value}`);
+  return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+}
+
+function contrast(foreground: string, background: string) {
+  const lum = (color: string) => {
+    const [red, green, blue] = parseColor(color);
+    return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
+  };
+  const lighter = Math.max(lum(foreground), lum(background));
+  const darker = Math.min(lum(foreground), lum(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test('locks the column, the landmarks, and contrast', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const rootFont = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  const pageWidth = await page.locator('.page').evaluate((el) => el.getBoundingClientRect().width);
+  expect(pageWidth).toBeLessThanOrEqual(42 * rootFont + 1);
+
+  const stackColumns = await page.locator('.stack').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean));
+  expect(stackColumns).toHaveLength(1);
+  const twelveColumn = await page.evaluate(() => {
+    return [...document.querySelectorAll('*')].some((el) => {
+      return getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length >= 12;
+    });
+  });
+  expect(twelveColumn).toBe(false);
+
+  const tokens = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      scheme: style.colorScheme,
+      line: style.getPropertyValue('--line'),
+      card: style.getPropertyValue('--card'),
+      temp: style.getPropertyValue('--temp-fill'),
+    };
+  });
+  expect(tokens.scheme).toBe('light');
+  expect(contrast(tokens.line, tokens.card)).toBeGreaterThanOrEqual(3);
+  expect(contrast(tokens.temp, tokens.card)).toBeGreaterThanOrEqual(3);
+
+  await expect(page.locator('main')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.getByRole('banner')).toHaveCount(1);
+  await expect(page.getByRole('contentinfo')).toHaveCount(1);
+  await expect(page.locator('main header, main footer')).toHaveCount(0);
+
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to forecast' });
+  await expect(skip).toBeFocused();
+  const outline = await skip.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { width: parseFloat(style.outlineWidth), style: style.outlineStyle };
+  });
+  expect(outline.width).toBeGreaterThanOrEqual(2);
+  expect(outline.style).not.toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+
+  const chart = page.locator('svg.chart');
+  await expect(chart).toHaveAttribute('aria-hidden', 'true');
+  await expect(chart).toHaveAttribute('focusable', 'false');
+  await expect(chart).toHaveAttribute('viewBox', '0 0 250 90');
+
+  const degree = page.getByText('8°', { exact: true }).first();
+  await expect(degree).toHaveText('8°');
+  expect(await degree.evaluate((el) => el.nextElementSibling?.textContent)).toBe('C');
+
+  await expect(page.getByRole('heading', { name: 'On-device voice' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hear today' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ask Daymark' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy/en.html');
+
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/', '/privacy/en.html', '/privacy/fr.html', '/privacy/es.html']) {
+      await page.goto(path);
+      if (path === '/') await expect(page.getByText('Overcast').first()).toBeVisible();
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+      expect(fits, `${path} at ${width}`).toBe(true);
+    }
+  }
+});
+
 test('links to the locale privacy policy', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy/en.html');
   await page.getByRole('button', { name: 'FR', exact: true }).click();
