@@ -1,0 +1,60 @@
+{:paths ["scripts"]
+ :tasks
+ {:requires ([babashka.process :refer [shell]]
+            [clojure.edn :as edn])
+
+  sync-static
+  {:doc "Copy static assets into dist/public"
+   :task (do
+           (shell "mkdir -p dist/public")
+           (shell "cp -R assets/public/. dist/public/"))}
+
+  sync:version
+  {:doc "Write version.edn into package.json, Gradle, the service worker, and shadow-cljs"
+   :task (shell "bb scripts/sync-version.bb")}
+
+  check:version
+  {:doc "Fail if package.json, Gradle, the service worker, or shadow-cljs drift from version.edn"
+   :task (shell "bb scripts/sync-version.bb --check")}
+
+  check:privacy
+  {:doc "Fail fast if any privacy or security invariant is violated"
+   :task (shell "bb scripts/verify-privacy-invariants.bb")}
+
+  check:models
+  {:doc "Verify SHA-256 pins and allow-list for Kokoro and Parakeet assets"
+   :task (shell "bb scripts/verify-model-pins.bb")}
+
+  check:size
+  {:doc "Report raw, gzip, and brotli sizes for the web shell and any Android packages"
+   :task (shell "bb scripts/measure-size.bb")}
+
+  test:unit
+  {:doc "Run ClojureScript unit tests"
+   :task (do
+           (shell "npx shadow-cljs compile node-test")
+           (shell "node target/node-test.js"))}
+
+  test:e2e:pwa
+  {:doc "Playwright tests for the production PWA"
+   :depends [build:web]
+   :task (shell "npx playwright test")}
+
+  build:web
+  {:doc "Produce production PWA bundle with strict security headers"
+   :depends [check:privacy sync-static]
+   :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
+           (shell {:extra-env {"DAYMARK_VERSION" version}} "npx shadow-cljs release app"))}
+
+  dev
+  {:doc "Start the shadow-cljs development server"
+   :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
+           (shell {:extra-env {"DAYMARK_VERSION" version}} "npx shadow-cljs watch app"))}
+
+  build:android
+  {:doc "Signed Android App Bundle. Requires JDK 21, Android SDK platform 36, and android/keystore.properties."
+   :task (shell "bb scripts/build-android-release.bb")}
+
+  release
+  {:doc "Version, privacy, models, unit tests, PWA, Playwright, Android bundle, and size report"
+   :depends [check:version check:privacy check:models test:unit test:e2e:pwa build:android check:size]}}}

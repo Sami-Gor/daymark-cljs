@@ -1,0 +1,8 @@
+apply plugin: 'com.android.asset-pack'
+
+assetPack {
+    packName = "voice_models"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

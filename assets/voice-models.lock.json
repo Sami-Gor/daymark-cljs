@@ -1,0 +1,41 @@
+{
+  "description": "Allow-list and SHA-256 pins for on-device Kokoro and Parakeet files. Weights are delivered by Play Asset Delivery and are not stored in git.",
+  "models": [
+    {
+      "id": "kokoro-model",
+      "family": "kokoro",
+      "path": "kokoro/model_quantized.onnx",
+      "sha256": "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478"
+    },
+    {
+      "id": "kokoro-voice-bm-fable",
+      "family": "kokoro",
+      "path": "kokoro/bm_fable.bin",
+      "sha256": "f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1"
+    },
+    {
+      "id": "parakeet-encoder",
+      "family": "parakeet",
+      "path": "parakeet/encoder.int8.onnx",
+      "sha256": "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"
+    },
+    {
+      "id": "parakeet-decoder",
+      "family": "parakeet",
+      "path": "parakeet/decoder.int8.onnx",
+      "sha256": "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e"
+    },
+    {
+      "id": "parakeet-joiner",
+      "family": "parakeet",
+      "path": "parakeet/joiner.int8.onnx",
+      "sha256": "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3"
+    },
+    {
+      "id": "parakeet-tokens",
+      "family": "parakeet",
+      "path": "parakeet/tokens.txt",
+      "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+    }
+  ]
+}

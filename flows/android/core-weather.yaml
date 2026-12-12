@@ -1,0 +1,21 @@
+appId: io.github.sami_gor.daymark
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Daymark"
+    timeout: 20000
+- assertVisible: "Weather without the noise."
+- assertVisible: "°C"
+- tapOn: "°F"
+- assertVisible: "°F"
+- tapOn: "FR"
+- assertVisible: "La météo, sans le bruit."
+- tapOn: "ES"
+- assertVisible: "El tiempo, sin ruido."
+- tapOn: "EN"
+- assertVisible: "Weather without the noise."
+- tapOn: "Search for a place"
+- inputText: "Paris"
+- extendedWaitUntil:
+    visible: "Paris"
+    timeout: 15000
