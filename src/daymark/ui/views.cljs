@@ -109,47 +109,64 @@
        ^{:key (str "cue-" index)}
        [:span.day-cue-emoji {:aria-hidden "true"} emoji])]))
 
-(defn- trend-points [hours lowest highest]
+(defn- trend-points
+  "Plottable points, one per hour that actually has a finite temperature.
+
+  Missing (nil/NaN) hours are skipped entirely: they get no point, so no dot
+  and no value label, and the path simply bridges the gap. x keeps the full
+  hour-window mapping; y uses the band 72..30 and the span of the finite
+  values only. Returns [] when nothing is plottable."
+  [hours lowest highest]
   (let [n (count hours)
         x (fn [index] (if (<= n 1) 50 (* 100 (/ index (dec n)))))
-        y (fn [value] (if (and lowest highest (domain/finite? value))
-                        (- 72 (* 42 (/ (- value lowest) (max 1 (- highest lowest)))))
-                        72))]
-    (map-indexed (fn [index hour]
-                   {:x (x index) :y (y (:temperature hour)) :temp (:temperature hour)})
-                 hours)))
+        span (when (and (domain/finite? lowest) (domain/finite? highest))
+               (max 1 (- highest lowest)))]
+    (if (and (domain/finite? lowest) (domain/finite? highest) span)
+      (vec (keep-indexed (fn [index hour]
+                           (let [value (:temperature hour)]
+                             (when (domain/finite? value)
+                               {:x (x index)
+                                :y (- 72 (* 42 (/ (- value lowest) span)))
+                                :temp value})))
+                         hours))
+      [])))
 
 (defn- fmt-point [value]
   (.toFixed value 2))
 
-(defn- trend-chart [locale unit hours lowest highest]
+(defn- trend-chart
+  "The SVG path plus the dots and value labels. Renders nothing when no hour
+  has a finite temperature (no empty <path>, no invented copy)."
+  [locale unit hours lowest highest]
   (let [points (trend-points hours lowest highest)
-        line (apply str (map-indexed (fn [index point]
-                                       (str (if (zero? index) "M" "L")
-                                            (fmt-point (:x point)) " " (fmt-point (:y point)) " "))
-                                     points))
-        area (when (seq points)
+        pair (fn [point] (str (fmt-point (:x point)) " " (fmt-point (:y point))))
+        line (when (seq points)
+               (apply str (map-indexed (fn [index point]
+                                         (str (if (zero? index) "M" "L") (pair point) " "))
+                                       points)))
+        area (when (< 1 (count points))
                (str line
-                    "L" (fmt-point (:x (last points))) " 100 "
+                    "L" (pair (last points)) " 100 "
                     "L" (fmt-point (:x (first points))) " 100 Z"))]
-    [:div.chart-wrap
-     [:svg.chart {:view-box "0 0 100 100" :preserve-aspect-ratio "none"
-                  :aria-hidden "true" :focusable "false"}
-      [:defs
-       [:linearGradient {:id "trend-area" :x1 "0" :y1 "0" :x2 "0" :y2 "1"}
-        [:stop {:offset "0%" :stop-color "rgba(34,108,155,0.28)"}]
-        [:stop {:offset "100%" :stop-color "rgba(34,108,155,0)"}]]]
-      (when area [:path.trend-area {:d area}])
-      [:path.trend-line {:d line :path-length "1"}]]
-     (for [[index point] (map-indexed vector points)]
-       ^{:key (str "dot-" index)}
-       [:span.trend-dot {:style {:left (str (fmt-point (:x point)) "%")
-                                 :top (str (fmt-point (:y point)) "%")}}])
-     (for [[index point] (map-indexed vector points)]
-       ^{:key (str "value-" index)}
-       [:span.trend-value {:style {:left (str (fmt-point (:x point)) "%")
-                                   :top (str (fmt-point (:y point)) "%")}}
-        (temp (:temp point) unit)])]))
+    (when (seq points)
+      [:div.chart-wrap
+       [:svg.chart {:view-box "0 0 100 100" :preserve-aspect-ratio "none"
+                    :aria-hidden "true" :focusable "false"}
+        [:defs
+         [:linearGradient {:id "trend-area" :x1 "0" :y1 "0" :x2 "0" :y2 "1"}
+          [:stop {:offset "0%" :stop-color "rgba(34,108,155,0.28)"}]
+          [:stop {:offset "100%" :stop-color "rgba(34,108,155,0)"}]]]
+        (when area [:path.trend-area {:d area}])
+        [:path.trend-line {:d line :vector-effect "non-scaling-stroke" :fill "none"}]]
+       (for [[index point] (map-indexed vector points)]
+         ^{:key (str "dot-" index)}
+         [:span.trend-dot {:style {:left (str (fmt-point (:x point)) "%")
+                                   :top (str (fmt-point (:y point)) "%")}}])
+       (for [[index point] (map-indexed vector points)]
+         ^{:key (str "value-" index)}
+         [:span.trend-value {:style {:left (str (fmt-point (:x point)) "%")
+                                     :top (str (fmt-point (:y point)) "%")}}
+          (temp (:temp point) unit)])])))
 
 (defn- trend-labels [locale hours peak-index]
   [:ol.hour-labels
@@ -160,15 +177,16 @@
 
 (defn- trend-card [locale unit trend]
   (let [hours (:hours trend)
-        temps (keep :temperature hours)
+        temps (filterv domain/finite? (map :temperature hours))
         lowest (when (seq temps) (apply min temps))
         highest (when (seq temps) (apply max temps))
-        peak-index (:peak-index trend)]
+        peak-index (:peak-index trend)
+        chart (when (seq temps) (trend-chart locale unit hours lowest highest))]
     [:section.card.section-wide
      [:h2 (text locale :trend.title)]
-     (when (seq hours)
+     (when chart
        [:div
-        (trend-chart locale unit hours lowest highest)
+        chart
         (trend-labels locale hours peak-index)])]))
 
 (defn- rain-card [locale rain]
