@@ -1,0 +1,10 @@
+{
+  "name": "Daymark",
+  "short_name": "Daymark",
+  "description": "Weather without the noise — calm, private, zero tracking.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#1c1917",
+  "icons": []
+}

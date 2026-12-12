@@ -1,0 +1,24 @@
+name: Daymark CLJS CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  privacy-and-cljs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          cli: 1.12.0.1479
+          bb: 1.4.192
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - name: Enforce privacy & security invariants
+        run: bb check:privacy
+      - name: Build production PWA bundle
+        run: bb build:web

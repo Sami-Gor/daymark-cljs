@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.shadow-cljs/
+.cpcache/
+.calva/
+.clj-kondo/
+*.log
+.DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/keystore.properties
+android/local.properties
+android/voice_models/src/main/assets/

@@ -1,0 +1,37 @@
+{:paths ["scripts"]
+ :tasks
+ {:requires ([babashka.process :refer [shell]])
+
+  sync-static
+  {:doc "Copy static assets into dist/public"
+   :task (do
+           (shell "mkdir -p dist/public")
+           (shell "cp -R assets/public/. dist/public/"))}
+
+  check:privacy
+  {:doc "Fail fast if any privacy or security invariant is violated"
+   :task (shell "bb scripts/verify-privacy-invariants.bb")}
+
+  check:models
+  {:doc "Verify SHA-256 pins and allow-list for Kokoro and Parakeet assets"
+   :task (shell "bb scripts/verify-model-pins.bb")}
+
+  test:unit
+  {:doc "Run ClojureScript unit tests"
+   :task (shell "clojure -M:test -m kaocha.runner")}
+
+  build:web
+  {:doc "Produce production PWA bundle with strict security headers"
+   :depends [check:privacy sync-static]
+   :task (shell "npx shadow-cljs release app")}
+
+  build:android
+  {:doc "Single documented release build command for Android AAB + Play Asset Delivery"
+   :depends [build:web check:models]
+   :task (do
+           (shell "npx cap sync android")
+           (shell {:dir "android"} "./gradlew :app:bundleRelease"))}
+
+  release
+  {:doc "Full verification + Web PWA + signed Android release bundle"
+   :depends [check:privacy test:unit build:android]}}}
