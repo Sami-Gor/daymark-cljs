@@ -13,4 +13,9 @@
      :infer-externs :auto
      :pretty-print false
      :pseudo-names false
-     :closure-defines {goog.DEBUG false}}}}}}
+     :closure-defines {goog.DEBUG false}}}}
+  :node-test
+  {:target :node-test
+   :output-to "target/node-test.js"
+   :ns-regexp "-test$"
+   :autorun false}}}

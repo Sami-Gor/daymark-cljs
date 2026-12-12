@@ -18,7 +18,9 @@
 
   test:unit
   {:doc "Run ClojureScript unit tests"
-   :task (shell "clojure -M:test -m kaocha.runner")}
+   :task (do
+           (shell "npx shadow-cljs compile node-test")
+           (shell "node target/node-test.js"))}
 
   build:web
   {:doc "Produce production PWA bundle with strict security headers"
