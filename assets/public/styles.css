@@ -48,6 +48,15 @@
   --ink: #1C263F;              /* hsl(224 38% 18%) foreground */
   --muted: #4A6278;            /* hsl(208 24% 38%) */
   --line: #CADCE3;             /* hsl(197 31% 84%) hairline */
+  /* Control boundary. The lightest step of the --line hue family that still
+     clears 3:1 against BOTH --paper and --card (SC 1.4.11), for the few
+     controls whose edge is their only affordance: the search field, its
+     results popover. Measured against the rendered surfaces:
+       #6C8F9D vs --paper #E7F4F8 = 3.09:1
+       #6C8F9D vs --card  #F2FAFC = 3.28:1
+     Decorative card borders stay on --line (they are not the sole affordance
+     for a card). */
+  --control-line: #6C8F9D;     /* hsl(197 20% 52%) */
   --accent: #226C9B;           /* hsl(203 64% 37%) primary */
   --on-accent: #F2FAFC;
   --coral: #E48058;            /* hsl(17 72% 62%) accent */
@@ -102,6 +111,17 @@
 
 * { box-sizing: border-box; }
 
+/* Tailwind preflight neutralises the UA super/sub baseline in the original
+   (index.css ships `sub, sup { vertical-align: baseline; font-size: 75%;
+   line-height: 0; position: relative }`). Without it the hero unit floats a
+   whole line box too high. */
+sup {
+  position: relative;
+  vertical-align: baseline;
+  font-size: 75%;
+  line-height: 0;
+}
+
 body {
   margin: 0;
   overflow-x: hidden;
@@ -113,7 +133,9 @@ body {
   color: var(--ink);
   font-family: var(--sans);
   font-size: 16px;
-  line-height: 1.45;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 button, input { font: inherit; color: inherit; }
@@ -181,8 +203,7 @@ button, input { font: inherit; color: inherit; }
 
 .mark { color: var(--accent); display: block; width: 38px; height: 38px; flex: none; }
 
-.wordmark,
-.brand-name {
+.wordmark {
   margin: 0;
   font-family: var(--serif);
   font-size: 22px;
@@ -195,8 +216,7 @@ button, input { font: inherit; color: inherit; }
 /* Before the forecast lands the wordmark carries the page heading. */
 h1.wordmark { font-size: 28px; }
 
-.tagline,
-.brand-note {
+.tagline {
   margin: 2px 0 0;
   color: var(--muted);
   font-family: var(--mono);
@@ -219,8 +239,8 @@ h1.wordmark { font-size: 28px; }
 .seg button {
   border: 0;
   background: transparent;
-  min-height: 32px;
-  min-width: 38px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 5px 9px;
   border-radius: 999px;
   color: var(--muted);
@@ -322,7 +342,7 @@ h1.wordmark { font-size: 28px; }
   display: block;
   color: var(--ink);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .temperature-condition {
@@ -330,9 +350,6 @@ h1.wordmark { font-size: 28px; }
   margin-top: 2px;
   color: var(--muted);
   font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 /* -------------------------------------------------------------- day cue */
@@ -394,9 +411,9 @@ h1.wordmark { font-size: 28px; }
 
 .search input {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 9px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 999px;
   background: var(--card);
   color: var(--ink);
@@ -417,7 +434,7 @@ h1.wordmark { font-size: 28px; }
   margin: 0;
   padding: 6px;
   list-style: none;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 14px;
   background: var(--card);
   box-shadow: var(--shadow-float);
@@ -426,7 +443,7 @@ h1.wordmark { font-size: 28px; }
 .results button {
   display: block;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 10px 12px;
   border: 0;
   border-radius: 10px;
@@ -444,7 +461,8 @@ h1.wordmark { font-size: 28px; }
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 9px 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -488,7 +506,11 @@ input:focus-visible,
 a:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--sun);
+  /* --accent #226C9B rather than --sun: the sun ring measured 1.23:1 against
+     --paper, 1.30 vs --card and 1.14 vs --well, failing SC 1.4.11 / SC 2.4.11
+     on every control. --accent measures 5.07:1 vs paper, 5.39 vs card and
+     4.73 vs well — all well above the 3.0 floor beside the rule. */
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -572,18 +594,61 @@ select:focus-visible,
   line-height: 1.5;
 }
 
-.card > h2 {
+.section-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
   margin: 0 0 13px;
+}
+
+.section-title {
+  margin: 0;
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.035em;
   color: var(--ink);
 }
+
+.section-meta {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* Premium promo surfaces — index.css:551-558. Temperature, chance of rain,
+   sun & daylight and air carry the 34px gradient card with a 24px inner
+   panel; details, daily, UV and the micro sections stay on .panel (23px,
+   67% translucent, blur). */
+.promo-card {
+  padding: 20px 16px 16px;
+  border: 1px solid hsl(197 31% 84% / 0.65);
+  border-radius: 34px;
+  background: linear-gradient(180deg, var(--promo-tint, var(--card)) 0%, hsl(0 0% 100% / 0.96) 46%);
+  box-shadow: 0 30px 56px -36px hsl(210 45% 22% / 0.5), 0 10px 24px -18px hsl(210 45% 22% / 0.28);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.promo-card .section-heading { margin-bottom: 0; }
+.promo-card .section-title { font-size: 26px; }
+
+.promo-panel {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid hsl(197 31% 84% / 0.8);
+  border-radius: 24px;
+  background: hsl(0 0% 100% / 0.72);
+  box-shadow: 0 16px 34px -28px hsl(210 45% 22% / 0.45);
+}
+
+.promo-temperature { --promo-tint: hsl(205 70% 96%); }
+.promo-rain { --promo-tint: hsl(208 62% 95%); }
+.promo-air { --promo-tint: hsl(152 38% 95%); }
+.promo-sun { --promo-tint: hsl(38 85% 95%); }
 
 h3 {
   margin: 18px 0 6px;
@@ -602,8 +667,10 @@ h3 {
 
 .hero-meta { margin: 6px 0 0; font-size: 13px; }
 
-.hero-meta > :first-child,
-.hero-meta .temp-value {
+/* Only the dew-point value is the large serif line; the chip beside it keeps
+   .badge typography. The original selects the value itself, not the first
+   element child (which is the badge). */
+.dew-temp {
   font-family: var(--serif);
   font-size: 22px;
   font-weight: 600;
@@ -666,10 +733,10 @@ h3 {
   gap: 2px;
   align-items: center;
   text-align: center;
-  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
 }
-
-.hour-labels li { color: var(--muted); font-family: var(--mono); font-size: 10px; }
 
 .hour-labels strong {
   font-family: var(--mono);
@@ -939,7 +1006,8 @@ li.risk p:first-child { margin-top: 0; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 44px;
+  min-width: 44px;
   color: var(--accent);
   text-decoration: none;
 }

@@ -23,22 +23,50 @@
            params)))
 
 (def ^:private intl-locales
-  {:en "en-GB" :fr "fr-FR" :es "es-ES"})
+  {:en "en-US" :fr "fr-FR" :es "es-ES"})
+
+(def ^:private days-in-month
+  [31 28 31 30 31 30 31 31 30 31 30 31])
+
+(defn- leap-year?
+  [year]
+  (and (zero? (mod year 4))
+       (or (not (zero? (mod year 100)))
+           (zero? (mod year 400)))))
+
+(defn- parse-calendar-date
+  "Strict YYYY-MM-DD reader for the leading calendar date of a timestamp.
+   Returns [year month day] only for a real Gregorian date; nil otherwise, so
+   impossible dates and rollovers are rejected instead of being normalised by
+   the JS Date constructor."
+  [iso]
+  (when (and (string? iso) (>= (count iso) 10))
+    (when-let [[_ year month day]
+               (re-matches #"([0-9]{4})-([0-9]{2})-([0-9]{2})" (subs iso 0 10))]
+      (let [year (js/parseInt year 10)
+            month (js/parseInt month 10)
+            day (js/parseInt day 10)
+            limit (if (and (= month 2) (leap-year? year))
+                    29
+                    (nth days-in-month (dec month) 0))]
+        ;; Date.UTC maps years 0-99 onto 1900-1999, so reject them outright
+        ;; rather than silently formatting the wrong century.
+        (when (and (<= 1000 year 9999) (<= 1 month 12) (<= 1 day limit))
+          [year month day])))))
 
 (defn format-date
   "Long weekday and date from an Open-Meteo local timestamp or date string.
-   The date is read as a plain calendar date, so no timezone shift is applied."
+   The date is read as a plain calendar date, so no timezone shift is applied.
+   Returns nil for anything that is not a real calendar date, and never throws."
   [iso locale]
-  (when (and (string? iso) (>= (count iso) 10))
-    (let [year (js/parseInt (subs iso 0 4) 10)
-          month (dec (js/parseInt (subs iso 5 7) 10))
-          day (js/parseInt (subs iso 8 10) 10)]
-      (when-not (js/isNaN year)
-        (let [date (js/Date. (.UTC js/Date year month day))
-              formatter (js/Intl.DateTimeFormat
-                         (get intl-locales locale "en-GB")
-                         #js {:weekday "long" :month "long" :day "numeric" :timeZone "UTC"})]
-          (.format formatter date))))))
+  (when-let [[year month day] (parse-calendar-date iso)]
+    (try
+      (let [date (js/Date. (.UTC js/Date year (dec month) day))
+            formatter (js/Intl.DateTimeFormat
+                       (get intl-locales locale "en-US")
+                       #js {:weekday "long" :month "long" :day "numeric" :timeZone "UTC"})]
+        (.format formatter date))
+      (catch :default _ nil))))
 
 (defn format-time
   "Wall-clock time from an Open-Meteo local timestamp. No timezone conversion."
