@@ -6,7 +6,8 @@ on:
 
 jobs:
   privacy-and-cljs:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04. Playwright 1.51 has no chromium build for it.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: DeLaGuardo/setup-clojure@12.5
@@ -35,7 +36,8 @@ jobs:
         run: bb check:size
 
   android:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04. Keep this job on the same supported image as privacy-and-cljs.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -49,7 +51,10 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+      # sdkmanager no longer ships the legacy "tools" package that v3 installs by default.
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install Android SDK platform 36
         run: |
           yes | sdkmanager --licenses >/dev/null || true
