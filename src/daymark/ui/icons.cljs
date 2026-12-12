@@ -102,6 +102,13 @@
                (cloud "tone-muted"))
     (cloud "tone-muted")))
 
+(defn cup []
+  (icon "icon-cup"
+        [:g
+         [:path {:d "M7 8h8.5v6.2a3.2 3.2 0 0 1-3.2 3.2H10.2A3.2 3.2 0 0 1 7 14.2V8z"}]
+         [:path {:d "M15.5 9.2h1.4a2 2 0 0 1 0 4H15.5"}]
+         [:path {:d "M8.5 20.5h7"}]]))
+
 (defn mark []
   [:svg.mark {:view-box "0 0 32 32" :width "32" :height "32"
               :aria-hidden "true" :focusable "false"}

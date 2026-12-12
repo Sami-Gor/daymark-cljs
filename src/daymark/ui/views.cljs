@@ -420,6 +420,16 @@
          (dew-card locale unit @(rf/subscribe [:dew]))
          (risks-card locale @(rf/subscribe [:risks]))])]
      [:footer.site-footer
-      [:p.version version/version]
-      [:a {:href (str "/privacy/" (name locale) ".html")}
-       (text locale :privacy.link)]]]))
+      [:p.version (text-with locale :footer.version {:version version/version})]
+      [:nav.footer-links
+       [:a {:href "https://open-meteo.com/"
+            :target "_blank"
+            :rel "noopener noreferrer"}
+        (text locale :footer.open-meteo)]
+       [:a {:href (str "/privacy/" (name locale) ".html")}
+        (text locale :privacy.link)]
+       [:a.support {:href "https://ko-fi.com/skylinelab"
+                    :target "_blank"
+                    :rel "noopener noreferrer"}
+        [icons/cup]
+        (text locale :footer.support)]]]]))

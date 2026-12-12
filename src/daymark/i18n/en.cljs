@@ -171,4 +171,7 @@
    :voice.answer.sun "Sunrise is {sunrise} and sunset is {sunset}."
    :voice.answer.outlook "{day}: {condition}, {high} and {low}."
    :voice.answer.unknown "I can talk about temperature, rain, UV, air, wind, the sun, or tomorrow."
+   :footer.version "Version {version}"
+   :footer.open-meteo "Forecasts by Open-Meteo"
+   :footer.support "Support on Ko-fi"
    :privacy.link "Privacy"})

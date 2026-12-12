@@ -171,4 +171,7 @@
    :voice.answer.sun "El amanecer es a las {sunrise} y el atardecer a las {sunset}."
    :voice.answer.outlook "{day}: {condition}, {high} y {low}."
    :voice.answer.unknown "Puedo hablar de la temperatura, la lluvia, el UV, el aire, el viento, el sol o mañana."
+   :footer.version "Versión {version}"
+   :footer.open-meteo "Pronósticos de Open-Meteo"
+   :footer.support "Apoyar en Ko-fi"
    :privacy.link "Privacidad"})
