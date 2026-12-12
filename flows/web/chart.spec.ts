@@ -100,7 +100,13 @@ async function mockOpenMeteo(page: Page, forecast: unknown) {
 function captureErrors(page: Page) {
   const errors: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() !== 'error') return;
+    // The shell ships no favicon yet (tracked separately from this work), so the
+    // browser's automatic /favicon.ico request 404s on every page. Ignore that
+    // one request and nothing else.
+    const url = message.location()?.url ?? '';
+    if (url.endsWith('/favicon.ico')) return;
+    errors.push(`${message.text()} (${url})`);
   });
   page.on('pageerror', (error) => errors.push(String(error)));
   return errors;
@@ -121,6 +127,32 @@ function parsePairs(d: string | null) {
   return { commands, numbers, d };
 }
 
+/**
+ * Structural check for an SVG path: every command must carry the right number
+ * of finite, even coordinates. A malformed `d` (e.g. a stray third number in a
+ * lineto) is silently ignored by the renderer but drops the shape, so it has to
+ * be asserted rather than eyeballed.
+ */
+function assertWellFormedPath(d: string | null, label: string) {
+  expect(d, `${label} must exist`).toBeTruthy();
+  expect(d, `${label} must not contain NaN/undefined/Infinity`).not.toMatch(/NaN|undefined|Infinity/);
+  const commands = d!.trim().match(/[MLZ][^MLZ]*/g) ?? [];
+  expect(commands.length, `${label} must contain commands`).toBeGreaterThan(0);
+  for (const command of commands) {
+    const letter = command[0];
+    const numbers = command.slice(1).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    if (letter === 'Z') {
+      expect(numbers, `${label}: Z takes no coordinates`).toHaveLength(0);
+      continue;
+    }
+    expect(numbers.length, `${label}: ${letter} needs at least one coordinate pair`).toBeGreaterThan(0);
+    expect(numbers.length % 2, `${label}: ${letter} coordinates must pair up`).toBe(0);
+    numbers.forEach((value, index) =>
+      expect(Number.isFinite(value), `${label}: ${letter} coordinate ${index} must be finite`).toBe(true),
+    );
+  }
+}
+
 function trendCard(page: Page) {
   return page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Next hours' }) });
 }
@@ -139,7 +171,7 @@ function dotPositions(page: Page) {
 
 test.describe('hourly trend chart', () => {
   test('plots every finite hour of a valid series', async ({ page }) => {
-    await openWith(page, forecastWith([8.2, 8.4, 8.6, 8.8, 9]));
+    const errors = await openWith(page, forecastWith([8.2, 8.4, 8.6, 8.8, 9]));
 
     await expect(page.getByRole('heading', { name: 'Next hours' })).toBeVisible();
     await expect(page.locator('.trend-dot')).toHaveCount(5);
@@ -160,11 +192,17 @@ test.describe('hourly trend chart', () => {
     const tops = dots.map((dot) => dot.top);
     expect(tops[4]).toBeLessThan(tops[0]);
 
-    // The area path closes both ends on the baseline and carries no NaN.
+    // The area path closes both ends on the baseline; every command must be
+    // structurally valid (a stray coordinate silently drops the fill).
     const area = await page.locator('path.trend-area').getAttribute('d');
-    expect(area).toBeTruthy();
-    expect(area).not.toMatch(/NaN|undefined/);
+    assertWellFormedPath(area, 'trend-area');
     expect(area?.trim().endsWith('Z')).toBe(true);
+    assertWellFormedPath(d, 'trend-line');
+    // 5 line points + 2 baseline corners (parsePairs returns one entry per
+    // coordinate pair), plus the closing Z.
+    expect(parsePairs(area).numbers).toHaveLength(7);
+    // No rendering errors of any kind (an invalid `d` logs one).
+    expect(errors).toEqual([]);
 
     // Inert attributes are gone; the stroke is pinned to device pixels.
     await expect(line).not.toHaveAttribute('path-length', /.*/);
@@ -172,7 +210,7 @@ test.describe('hourly trend chart', () => {
   });
 
   test('skips missing hours instead of plotting them on the floor', async ({ page }) => {
-    await openWith(page, forecastWith([8.2, null, 8.6, null, 9]));
+    const errors = await openWith(page, forecastWith([8.2, null, 8.6, null, 9]));
 
     await expect(page.locator('.trend-dot')).toHaveCount(3);
     await expect(page.locator('.trend-value')).toHaveCount(3);
@@ -196,6 +234,12 @@ test.describe('hourly trend chart', () => {
 
     const values = await page.locator('.trend-value').allTextContents();
     expect(values).toEqual(['8°', '9°', '9°']);
+
+    assertWellFormedPath(d, 'trend-line (sparse)');
+    const area = await page.locator('path.trend-area').getAttribute('d');
+    assertWellFormedPath(area, 'trend-area (sparse)');
+    expect(parsePairs(area).numbers).toHaveLength(5);
+    expect(errors).toEqual([]);
   });
 
   test('renders no chart at all when every hour is missing', async ({ page }) => {

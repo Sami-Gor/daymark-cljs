@@ -49,7 +49,9 @@
             limit (if (and (= month 2) (leap-year? year))
                     29
                     (nth days-in-month (dec month) 0))]
-        (when (and (<= 1 month 12) (<= 1 day limit))
+        ;; Date.UTC maps years 0-99 onto 1900-1999, so reject them outright
+        ;; rather than silently formatting the wrong century.
+        (when (and (<= 1000 year 9999) (<= 1 month 12) (<= 1 day limit))
           [year month day])))))
 
 (defn format-date

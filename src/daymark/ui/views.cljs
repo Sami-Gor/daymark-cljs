@@ -146,7 +146,7 @@
                                        points)))
         area (when (< 1 (count points))
                (str line
-                    "L" (pair (last points)) " 100 "
+                    "L" (fmt-point (:x (last points))) " 100 "
                     "L" (fmt-point (:x (first points))) " 100 Z"))]
     (when (seq points)
       [:div.chart-wrap
