@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.sami_gor.daymark",
+  "appName": "Daymark",
+  "webDir": "dist/public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

@@ -1,6 +1,6 @@
 # Play Console Data Safety
 
-Answers below match the Daymark 3.0.0 codebase. They are the form responses for Google Play Console's Data Safety section. The public policy pages are `privacy/en.html`, `privacy/fr.html`, and `privacy/es.html` (repository paths `assets/public/privacy/en.html`, `assets/public/privacy/fr.html`, and `assets/public/privacy/es.html`).
+Answers below match the Daymark 3.0.0 codebase. They are the form responses for Google Play Console's Data Safety section. The public policy pages are `privacy/en.html`, `privacy/fr.html`, and `privacy/es.html`, rendered from `src/daymark/privacy/policy.cljc` into `dist/public/privacy/` by `bb build:web`.
 
 ## Data collection and sharing
 

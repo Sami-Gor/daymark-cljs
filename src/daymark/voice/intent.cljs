@@ -1,6 +1,11 @@
 (ns daymark.voice.intent
-  "Ask Daymark. Maps one ephemeral transcript to a short spoken answer."
-  (:require [clojure.string :as str]
+  "Ask Daymark. Maps one ephemeral transcript to a short spoken answer.
+
+   Locales are `:en`, `:fr`, and `:es`. The transcript is accent-folded and
+   matched against `intent-order`; it is not returned and it is not stored.
+   Coordinates on the forecast are ignored."
+  (:require [cljs.spec.alpha :as s]
+            [clojure.string :as str]
             [daymark.i18n.core :as i18n]
             [daymark.weather.domain :as domain]))
 
@@ -27,7 +32,10 @@
         :outlook #{"manana" "pronostico" "tres dias"}
         :temperature #{"temperatura" "calor" "frio" "sensacion"}}})
 
-(def ^:private order [:uv :air :wind :rain :sun :outlook :temperature])
+(def intent-order
+  "Match priority. The first intent whose phrase occurs in the transcript wins,
+   so a question that mentions UV and sun is answered as UV."
+  [:uv :air :wind :rain :sun :outlook :temperature])
 
 (defn- fold [text]
   (-> (str/lower-case (or text ""))
@@ -40,6 +48,15 @@
 
 (defn- mentions? [locale intent transcript]
   (some #(str/includes? transcript %) (get-in phrases [locale intent])))
+
+(defn recognize
+  "First intent in `transcript` for `locale`, or nil when nothing matches.
+
+   `locale` is `:en`, `:fr`, or `:es`. Matching is case-insensitive and
+   accent-folded. `intent-order` decides ties. The transcript is not retained."
+  [locale transcript]
+  (let [heard (fold transcript)]
+    (first (filter #(mentions? locale % heard) intent-order))))
 
 (defn- outlook-line [forecast locale unit]
   (let [day (second (:daily forecast))
@@ -54,10 +71,13 @@
       (i18n/t locale :voice.answer.unknown))))
 
 (defn answer
-  "Spoken reply for a transcript. The transcript itself is not returned."
+  "Spoken reply for a transcript. The transcript itself is not returned.
+
+   `locale` is `:en`, `:fr`, or `:es` and `unit` is `:c` or `:f`. An
+   unrecognised transcript returns the locale's unknown-intent sentence.
+   Forecast coordinates are not read and cannot appear in the reply."
   [transcript forecast locale unit]
-  (let [heard (fold transcript)
-        intent (first (filter #(mentions? locale % heard) order))
+  (let [intent (recognize locale transcript)
         current (:current forecast)
         sun (domain/sun-path forecast)]
     (case intent
@@ -83,3 +103,18 @@
                            {:temp (or (domain/display-temp (:temperature current) unit) "—")
                             :feels (or (domain/display-temp (:feels-like current) unit) "—")})
       (i18n/t locale :voice.answer.unknown))))
+
+(s/def ::locale #{:en :fr :es})
+(s/def ::unit #{:c :f})
+(s/def ::intent #{:uv :air :wind :rain :sun :outlook :temperature})
+
+(s/fdef recognize
+  :args (s/cat :locale ::locale :transcript (s/nilable string?))
+  :ret (s/nilable ::intent))
+
+(s/fdef answer
+  :args (s/cat :transcript (s/nilable string?)
+               :forecast (s/nilable map?)
+               :locale ::locale
+               :unit ::unit)
+  :ret (s/and string? #(pos? (count %))))

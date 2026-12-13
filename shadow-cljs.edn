@@ -19,4 +19,9 @@
   {:target :node-test
    :output-to "target/node-test.js"
    :ns-regexp "-test$"
+   :autorun false}
+  :node-e2e
+  {:target :node-test
+   :output-to "target/node-e2e.js"
+   :ns-regexp "^daymark\\.e2e\\..+-e2e$"
    :autorun false}}}

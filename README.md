@@ -103,7 +103,7 @@ The design is editorial rather than dashboard-like — a serif-led hero with a p
 - **No analytics or third-party trackers.** Open-Meteo is the only data origin, and the CSP pins `connect-src` to its three hosts with `default-src 'none'`.
 - **Speech stays on the device.** Microphone audio is captured only during an Ask Daymark session and recognised in-process; the buffer is zeroed afterwards and the transcript is never written to disk. The one speech-derived network request is the place name in a spoken question, sent as text to Open-Meteo geocoding — the same route as typed search. That is a source-and-test statement, not a packet capture of the shipped build.
 - **Android backup is off by declaration** — `android:allowBackup="false"`, with `backup_rules.xml` and `data_extraction_rules.xml` excluding app data from cloud backup and device-to-device transfer.
-- **Public privacy policy** — the policy is part of the app at `assets/public/privacy/en.html`, `fr.html` and `es.html`, served at `/privacy/en.html`, `/privacy/fr.html` and `/privacy/es.html`, and the footer links to the version matching the interface language. The Play Console data-safety statement is reconciled in [docs/play-data-safety.md](docs/play-data-safety.md).
+- **Public privacy policy** — English, French, and Spanish copy lives in `src/daymark/privacy/policy.cljc` and is rendered to `/privacy/en.html`, `/privacy/fr.html`, and `/privacy/es.html` during `bb build:web`. The footer links to the version matching the interface language. The Play Console data-safety statement is reconciled in [docs/play-data-safety.md](docs/play-data-safety.md).
 - Fonts are self-hosted; no CDN font requests.
 
 ## Weather data source
@@ -151,7 +151,7 @@ Privacy is a module, not a habit: [`src/daymark/privacy/grid.cljs`](src/daymark/
 - Reagent 1.2.0 and re-frame 1.4.3 for views and state
 - Malli 0.16.4 at the network boundary
 - Capacitor 8 (`@capacitor/core`, `@capacitor/android` 8.0.0), web dir `dist/public`
-- Babashka tasks in `bb.edn`; `npx shadow-cljs` and Playwright 1.51 for the PWA
+- Babashka tasks in `bb.edn`; `npx shadow-cljs` and Playwright 1.51, with the PWA suite written in ClojureScript
 - Android `minSdkVersion` 24, `targetSdkVersion`/`compileSdkVersion` 36, `arm64-v8a` native ABI only, JDK 21
 - Weather data: Open-Meteo
 
@@ -162,7 +162,7 @@ Requires JDK 21, Clojure CLI 1.12, Babashka 1.4 and Node.js 24. Set `JAVA_HOME` 
 ```bash
 bb dev            # shadow-cljs watch on port 5173
 bb test:unit      # grid, weather, i18n, voice and widget tests
-bb test:e2e:pwa   # production bundle, then Playwright
+bb test:e2e:pwa   # production bundle, then the ClojureScript Playwright suite
 ```
 
 `version.edn` is the only version to edit. `bb sync:version` copies it into `package.json`, Gradle, the service-worker cache name and the shadow-cljs default, and `bb check:version` fails if those copies drift.
@@ -203,11 +203,11 @@ bb check:privacy  # manifests, CSP, speech APIs, storage boundary
 bb check:version  # version.edn drift across package.json, Gradle, service worker
 bb check:models   # Kokoro and Parakeet allow-list and SHA-256 pins
 bb test:unit      # ClojureScript unit tests on the shadow-cljs :node-test target
-bb test:e2e:pwa   # Playwright against the production bundle
+bb test:e2e:pwa   # ClojureScript Playwright tests against the production bundle
 bb check:size     # raw, gzip and brotli sizes
 ```
 
-The unit suite covers the coordinate grid, storage boundary, weather schemas and domain logic, voice intent and narration, widget snapshots, and i18n key parity. The Playwright suite runs against a production build with Open-Meteo traffic mocked. Android flows under `flows/android/` are Maestro scripts and are run on a device rather than in CI.
+The unit suite covers the coordinate grid, storage boundary, weather schemas and domain logic, voice intent and narration, widget snapshots, i18n key parity, and generative checks for the grid, the Malli boundary, and voice snapshots. The Playwright suite is ClojureScript in `test/daymark/e2e/` and runs against a production build with Open-Meteo traffic mocked. Android flows under `flows/android/` are Maestro scripts and are run on a device rather than in CI.
 
 ## Security
 
@@ -226,7 +226,8 @@ src/daymark/
   privacy/storage.cljs the only browser-storage writer
   voice/               bridge, intent, narration, widget snapshot
   i18n/                en / fr / es dictionaries + key-parity helpers
-assets/public/         index.html, styles.css, sw.js, manifest, fonts, privacy pages
+assets/public/         index.html, styles.css, sw.js, manifest, fonts
+src/daymark/privacy/policy.cljc  privacy copy rendered into dist/public/privacy/
 android/
   app/                 Capacitor application module, widget, voice plugin
   voice_models/        on-demand Play Asset Delivery pack (models not in git)
