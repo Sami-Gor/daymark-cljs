@@ -69,14 +69,6 @@
          [:path {:d "M7 13h9.5a3 3 0 0 0 .3-6 4.2 4.2 0 0 0-8.1-.4A2.8 2.8 0 0 0 7 13z"}]
          [:path {:d "M11.2 13.2 9.4 17.2h2.2l-1.2 3.6 4.4-5.2h-2.3l1.2-2.4z"}]]))
 
-(defn umbrella [tone]
-  (icon (str "icon-umbrella " tone)
-        [:g
-         [:path {:d "M4.5 12.5c0-4.6 3.4-8 7.5-8s7.5 3.4 7.5 8"}]
-         [:path {:d "M4.5 12.5h15"}]
-         [:path {:d "M12 12.5v5.4"}]
-         [:path {:d "M12 17.9c0 1.5 1.7 2.1 2.7 1.1"}]]))
-
 (defn condition-icon [k]
   (case k
     :conditions.clear (sun "tone-sun")
@@ -90,17 +82,6 @@
     (:conditions.snow :conditions.snow-showers) (snow "tone-snow")
     :conditions.thunder (thunder "tone-storm")
     (sun-cloud "tone-muted")))
-
-(defn cue-icons [cue]
-  (case (:cue cue)
-    :sun (sun "tone-sun")
-    :rain (umbrella "tone-rain")
-    :mixed [:<> (sun "tone-sun") (umbrella "tone-rain")]
-    :neutral (case (:label-key cue)
-               :day-cue.snow (snow "tone-snow")
-               :day-cue.fog (fog "tone-muted")
-               (cloud "tone-muted"))
-    (cloud "tone-muted")))
 
 (defn cup []
   (icon "icon-cup"

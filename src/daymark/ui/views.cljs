@@ -25,16 +25,11 @@
 (defn- clock [iso locale]
   (or (i18n/format-time iso locale) "—"))
 
-(defn- bar-height [value lowest highest]
-  (let [span (max 1 (- highest lowest))
-        ratio (/ (- (or value lowest) lowest) span)]
-    (max 8 (js/Math.round (* 64 (+ 0.15 (* 0.85 ratio)))))))
-
 (defn- wordmark [heading?]
   [(if heading? :h1.wordmark :p.wordmark) "Daymark"])
 
-(defn- masthead [locale unit heading?]
-  [:header.masthead
+(defn- topbar [locale unit heading?]
+  [:header.topbar
    [:div.brand
     [icons/mark]
     [:div
@@ -56,8 +51,8 @@
                  :on-click #(rf/dispatch [:unit/set choice])}
         (text locale (keyword (str "unit." (name choice))))])]]])
 
-(defn- search-panel [locale search geo]
-  [:section.search
+(defn- search-panel [locale search]
+  [:div.search
    [:label {:for "place-search"} (text locale :search.label)]
    [:input {:id "place-search"
             :type "search"
@@ -76,10 +71,13 @@
             [:span.muted (str " · " (:country place))])]])])
    (when (and (>= (count (str/trim (or (:query search) ""))) 2)
               (empty? (:results search)))
-     [:p.muted {:role "status"} (text locale :search.empty)])
-   [:button.btn.btn-quiet.location {:type "button"
-                                 :on-click events/request-device-position!
-                                 :disabled (= geo :requesting)}
+     [:p.muted {:role "status"} (text locale :search.empty)])])
+
+(defn- location-control [locale geo]
+  [:<>
+   [:button.btn.location {:type "button"
+                          :on-click events/request-device-position!
+                          :disabled (= geo :requesting)}
     (text locale :search.use-location)]
    (when (#{:requesting :denied :unavailable} geo)
      [:p.geo-status {:role "status"}
@@ -88,62 +86,110 @@
         :denied (text locale :search.denied)
         :unavailable (text locale :search.unavailable))])])
 
-(defn- hero [locale unit forecast cue]
+(defn- hero [locale unit forecast]
   (let [current (:current forecast)
         condition (or (domain/condition-key (:weather-code current)) :conditions.changeable)]
-    [:section.hero
-     [:h1.place-name (place-title @(rf/subscribe [:place]) locale)]
-     [:p.hero-temp
-      [:span.temp-value (temp (:temperature current) unit)]
-      [:sup.temp-unit (if (= unit :f) "F" "C")]]
-     [:p.hero-meta.condition-row
-      (icons/condition-icon condition)
-      [:span
-       (text locale condition)
-       " · "
-       (text-with locale :hero.feels-like {:value (temp (:feels-like current) unit)})]]
-     (when cue
-       [:p.cue
-        [:span.cue-icons (icons/cue-icons cue)]
-        [:span (text locale (:label-key cue))]])
-     [voice-bar/voice-band]]))
+    [:section.hero-grid {:aria-labelledby "place-title"}
+     [:div.hero-location
+      [:h1.place-name {:id "place-title"} (place-title @(rf/subscribe [:place]) locale)]
+      [:p.date-line (or (i18n/format-date (:time current) locale) (text locale :common.today))]]
+     [:div.temp-block
+      [:p.hero-temp
+       [:span.temp-value (temp (:temperature current) unit)]
+       [:sup.temp-unit (if (= unit :f) "F" "C")]]
+      [:div.feels
+       [:span (text locale :hero.feels-like-label)]
+       [:strong (temp (:feels-like current) unit)]
+       [:span.temperature-condition (text locale condition)]]]]))
 
-(defn- trend-bars [hours lowest highest peak-index]
-  [:svg.chart {:view-box "0 0 250 90" :aria-hidden "true" :focusable "false"}
-   [:line.plot-baseline {:x1 "8" :y1 "78" :x2 "242" :y2 "78"}]
-   (for [[index hour] (map-indexed vector hours)]
-     (let [height (if (and lowest highest)
-                    (bar-height (:temperature hour) lowest highest)
-                    8)]
-       ^{:key index}
-       [:rect {:x (+ 8 (* index 48))
-               :y (- 78 height)
-               :width 28
-               :height height
-               :rx 6
-               :class (if (= index peak-index) "bar peak" "bar")}]))])
+(defn- day-cue-block [locale cue]
+  (when cue
+    [:div.day-cue {:role "img" :aria-label (text locale (:label-key cue))}
+     (for [[index emoji] (map-indexed vector (:emojis cue))]
+       ^{:key (str "cue-" index)}
+       [:span.day-cue-emoji {:aria-hidden "true"} emoji])]))
 
-(defn- trend-labels [locale unit hours peak-index]
+(defn- trend-points
+  "Plottable points, one per hour that actually has a finite temperature.
+
+  Missing (nil/NaN) hours are skipped entirely: they get no point, so no dot
+  and no value label, and the path simply bridges the gap. x keeps the full
+  hour-window mapping; y uses the band 72..30 and the span of the finite
+  values only. Returns [] when nothing is plottable."
+  [hours lowest highest]
+  (let [n (count hours)
+        x (fn [index] (if (<= n 1) 50 (* 100 (/ index (dec n)))))
+        span (when (and (domain/finite? lowest) (domain/finite? highest))
+               (max 1 (- highest lowest)))]
+    (if (and (domain/finite? lowest) (domain/finite? highest) span)
+      (vec (keep-indexed (fn [index hour]
+                           (let [value (:temperature hour)]
+                             (when (domain/finite? value)
+                               {:x (x index)
+                                :y (- 72 (* 42 (/ (- value lowest) span)))
+                                :temp value})))
+                         hours))
+      [])))
+
+(defn- fmt-point [value]
+  (.toFixed value 2))
+
+(defn- trend-chart
+  "The SVG path plus the dots and value labels. Renders nothing when no hour
+  has a finite temperature (no empty <path>, no invented copy)."
+  [locale unit hours lowest highest]
+  (let [points (trend-points hours lowest highest)
+        pair (fn [point] (str (fmt-point (:x point)) " " (fmt-point (:y point))))
+        line (when (seq points)
+               (apply str (map-indexed (fn [index point]
+                                         (str (if (zero? index) "M" "L") (pair point) " "))
+                                       points)))
+        area (when (< 1 (count points))
+               (str line
+                    "L" (fmt-point (:x (last points))) " 100 "
+                    "L" (fmt-point (:x (first points))) " 100 Z"))]
+    (when (seq points)
+      [:div.chart-wrap
+       [:svg.chart {:view-box "0 0 100 100" :preserve-aspect-ratio "none"
+                    :aria-hidden "true" :focusable "false"}
+        [:defs
+         [:linearGradient {:id "trend-area" :x1 "0" :y1 "0" :x2 "0" :y2 "1"}
+          [:stop {:offset "0%" :stop-color "rgba(34,108,155,0.28)"}]
+          [:stop {:offset "100%" :stop-color "rgba(34,108,155,0)"}]]]
+        (when area [:path.trend-area {:d area}])
+        [:path.trend-line {:d line :vector-effect "non-scaling-stroke" :fill "none"}]]
+       (for [[index point] (map-indexed vector points)]
+         ^{:key (str "dot-" index)}
+         [:span.trend-dot {:style {:left (str (fmt-point (:x point)) "%")
+                                   :top (str (fmt-point (:y point)) "%")}}])
+       (for [[index point] (map-indexed vector points)]
+         ^{:key (str "value-" index)}
+         [:span.trend-value {:style {:left (str (fmt-point (:x point)) "%")
+                                     :top (str (fmt-point (:y point)) "%")}}
+          (temp (:temp point) unit)])])))
+
+(defn- trend-labels [locale hours peak-index]
   [:ol.hour-labels
    (for [[index hour] (map-indexed vector hours)]
      ^{:key index}
      [:li {:class (when (= index peak-index) "peak")}
-      [:span (clock (:time hour) locale)]
-      [:strong (temp (:temperature hour) unit)]
-      (when (= index peak-index)
-        [:em (text locale :trend.peak)])])])
+      [:span (clock (:time hour) locale)]])])
 
 (defn- trend-card [locale unit trend]
   (let [hours (:hours trend)
-        temps (keep :temperature hours)
+        temps (filterv domain/finite? (map :temperature hours))
         lowest (when (seq temps) (apply min temps))
-        highest (when (seq temps) (apply max temps))]
-    [:section.card
-     [:h2 (text locale :trend.title)]
-     (when (seq hours)
-       [:div
-        (trend-bars hours lowest highest (:peak-index trend))
-        (trend-labels locale unit hours (:peak-index trend))])]))
+        highest (when (seq temps) (apply max temps))
+        peak-index (:peak-index trend)
+        chart (when (seq temps) (trend-chart locale unit hours lowest highest))]
+    [:section.card.promo-card.promo-temperature.section-wide
+     [:div.section-heading
+      [:h2.section-title (text locale :trend.title)]
+      [:span.section-meta (text locale :trend.meta)]]
+     (when chart
+       [:div.promo-panel
+        chart
+        (trend-labels locale hours peak-index)])]))
 
 (defn- rain-card [locale rain]
   (let [hours (:hours rain)
@@ -154,33 +200,38 @@
                                (when (= peak (:precipitation-probability hour)) index))
                              hours)))
         peak-hour (when peak-index (nth hours peak-index))]
-    [:section.card
-     [:h2 (text locale :rain.title)]
-     (if peak-hour
-       [:p.rain-summary
-        (text-with locale :rain.peak-at
-                   {:value (js/Math.round peak)
-                    :time (clock (:time peak-hour) locale)})]
-       [:p.rain-summary (text locale :rain.none)])
-     [:ol.rain-row
-      (for [[index hour] (map-indexed vector hours)]
-        (let [pop (or (:precipitation-probability hour) 0)]
-          [:li {:key index :class (when (= index peak-index) "is-peak")}
-           [:span (clock (:time hour) locale)]
-           [:svg.rain-meter {:view-box "0 0 100 14" :width "100%" :height "14"
-                             :aria-hidden "true" :focusable "false"}
-            [:rect.track {:x 1 :y 3 :width 98 :height 8 :rx 4}]
-            [:rect.fill {:x 1 :y 3
-                         :width (max 0 (min 98 (* 0.98 pop)))
-                         :height 8 :rx 4}]]
-           [:strong (str (if (domain/finite? (:precipitation-probability hour))
-                           (js/Math.round (:precipitation-probability hour))
-                           "—")
-                         "%")]]))]]))
+    [:section.card.promo-card.promo-rain.section-wide
+     [:div.section-heading
+      [:h2.section-title (text locale :rain.title)]
+      [:span.section-meta (text locale :rain.meta)]]
+     [:div.promo-panel
+      (if peak-hour
+        [:div.rain-summary
+         [:strong (str (js/Math.round peak) "%")]
+         [:p (text-with locale :rain.peak-around
+                        {:time (clock (:time peak-hour) locale)})]]
+        [:p.rain-summary (text locale :rain.none)])
+      [:ol.rain-row
+       (for [[index hour] (map-indexed vector hours)]
+         (let [pop (or (:precipitation-probability hour) 0)]
+           [:li {:key index :class (when (= index peak-index) "is-peak")}
+            [:span (clock (:time hour) locale)]
+            [:svg.rain-meter {:view-box "0 0 100 14" :width "100%" :height "14"
+                              :aria-hidden "true" :focusable "false"}
+             [:rect.track {:x 1 :y 3 :width 98 :height 8 :rx 4}]
+             [:rect.fill {:x 1 :y 3
+                          :width (max 0 (min 98 (* 0.98 pop)))
+                          :height 8 :rx 4}]]
+            [:strong (str (if (domain/finite? (:precipitation-probability hour))
+                            (js/Math.round (:precipitation-probability hour))
+                            "—")
+                          "%")]]))]]]))
 
 (defn- outlook-card [locale unit days]
   [:section.card
-   [:h2 (text locale :outlook.title)]
+   [:div.section-heading
+    [:h2.section-title (text locale :outlook.title)]
+    [:span.section-meta (text locale :outlook.meta)]]
    [:ol.days
     (for [day days]
       (let [condition (or (domain/condition-key (:weather-code day)) :conditions.changeable)]
@@ -240,8 +291,10 @@
        [:circle.scale-marker {:cx pos :cy 5 :r 3}])]))
 
 (defn- uv-card [locale uv]
-  [:section.card
-   [:h2 (text locale :uv.title)]
+  [:section.card.section-wide
+   [:div.section-heading
+    [:h2.section-title (text locale :uv.title)]
+    [:span.section-meta (text locale :uv.meta)]]
    [:p.uv-now
     [:span.muted (text locale :uv.now)]
     [:strong (if (domain/finite? (:current uv))
@@ -287,29 +340,32 @@
                 :minutes (if (< mins 10) (str "0" mins) mins)})))
 
 (defn- sun-card [locale sun]
-  [:section.card
-   [:h2 (text locale :sun.title)]
-   (if (:unavailable sun)
-     [:p (text locale :sun.unavailable)]
-     (let [dot (sun-dot (:progress sun))]
-       [:div
-        [:svg.sun-arc {:view-box "0 0 200 110" :aria-hidden "true" :focusable "false"}
-         [:line.horizon {:x1 "16" :y1 "96" :x2 "184" :y2 "96"}]
-         [:path.arc {:d "M16 96 A84 84 0 0 1 184 96" :fill "none"}]
-         [:circle.sun-dot (assoc dot :r 6)]]
-        [:dl.sun-facts
-         [:div [:dt (text locale :sun.sunrise)] [:dd (clock (:sunrise sun) locale)]]
-         [:div [:dt (text locale :sun.solar-noon)]
-          [:dd (clock (str "2000-01-01T"
-                           (let [total (:solar-noon-minutes sun)
-                                 hour (quot total 60)
-                                 minute (mod total 60)]
-                             (str (if (< hour 10) (str "0" hour) hour)
-                                  ":"
-                                  (if (< minute 10) (str "0" minute) minute))))
-                      locale)]]
-         [:div [:dt (text locale :sun.sunset)] [:dd (clock (:sunset sun) locale)]]
-         [:div [:dt (text locale :sun.daylight)] [:dd (daylight-label (:daylight-minutes sun) locale)]]]]))])
+  [:section.card.promo-card.promo-sun
+   [:div.section-heading
+    [:h2.section-title (text locale :sun.title)]
+    [:span.section-meta (text locale :sun.meta)]]
+   [:div.promo-panel
+    (if (:unavailable sun)
+      [:p (text locale :sun.unavailable)]
+      (let [dot (sun-dot (:progress sun))]
+        [:div
+         [:svg.sun-arc {:view-box "0 0 200 110" :aria-hidden "true" :focusable "false"}
+          [:line.horizon {:x1 "16" :y1 "96" :x2 "184" :y2 "96"}]
+          [:path.arc {:d "M16 96 A84 84 0 0 1 184 96" :fill "none"}]
+          [:circle.sun-dot (assoc dot :r 6)]]
+         [:dl.sun-facts
+          [:div [:dt (text locale :sun.sunrise)] [:dd (clock (:sunrise sun) locale)]]
+          [:div [:dt (text locale :sun.solar-noon)]
+           [:dd (clock (str "2000-01-01T"
+                            (let [total (:solar-noon-minutes sun)
+                                  hour (quot total 60)
+                                  minute (mod total 60)]
+                              (str (if (< hour 10) (str "0" hour) hour)
+                                   ":"
+                                   (if (< minute 10) (str "0" minute) minute))))
+                       locale)]]
+          [:div [:dt (text locale :sun.sunset)] [:dd (clock (:sunset sun) locale)]]
+          [:div [:dt (text locale :sun.daylight)] [:dd (daylight-label (:daylight-minutes sun) locale)]]]]))]])
 
 (defn- pollutant [locale label-key value]
   [:div
@@ -319,33 +375,37 @@
           "—")]])
 
 (defn- air-card [locale air]
-  [:section.card
-   [:h2 (text locale :air.title)]
-   (if (:unavailable air)
-     [:p (text locale :air.unavailable)]
-     [:div
-      [:p.uv-now
-       [:strong (if (domain/finite? (:us-aqi (:reading air)))
-                   (str (js/Math.round (:us-aqi (:reading air))))
-                   "—")]
-       [:span {:class (str "badge aq-" (or (label-tail (:label-key air)) "unavailable"))}
-        (text locale (:label-key air))]]
-      (band-scale [:good :moderate :sensitive :unhealthy :very-unhealthy :hazardous]
-                  (aqi-pos (:us-aqi (:reading air)))
-                  "aq-")
-      [:p (text locale (:context-key air))]
-      [:dl.pollutants
-       (pollutant locale :air.pm25 (:pm25 (:reading air)))
-       (pollutant locale :air.pm10 (:pm10 (:reading air)))
-       (pollutant locale :air.ozone (:ozone (:reading air)))
-       (pollutant locale :air.no2 (:nitrogen-dioxide (:reading air)))]])])
+  [:section.card.promo-card.promo-air
+   [:div.section-heading
+    [:h2.section-title (text locale :air.title)]
+    [:span.section-meta (text locale :air.meta)]]
+   [:div.promo-panel
+    (if (:unavailable air)
+      [:p (text locale :air.unavailable)]
+      [:div
+       [:p.uv-now
+        [:strong (if (domain/finite? (:us-aqi (:reading air)))
+                    (str (js/Math.round (:us-aqi (:reading air))))
+                    "—")]
+        [:span {:class (str "badge aq-" (or (label-tail (:label-key air)) "unavailable"))}
+         (text locale (:label-key air))]]
+       (band-scale [:good :moderate :sensitive :unhealthy :very-unhealthy :hazardous]
+                   (aqi-pos (:us-aqi (:reading air)))
+                   "aq-")
+       [:p (text locale (:context-key air))]
+       [:dl.pollutants
+        (pollutant locale :air.pm25 (:pm25 (:reading air)))
+        (pollutant locale :air.pm10 (:pm10 (:reading air)))
+        (pollutant locale :air.ozone (:ozone (:reading air)))
+        (pollutant locale :air.no2 (:nitrogen-dioxide (:reading air)))]])]])
 
 (defn- regional-card [locale unit regional]
   (when regional
     [:section.card
-     [:h2 (text locale :regional.title)]
+     [:div.section-heading
+      [:h2.section-title (text locale :regional.title)]]
      [:p.kicker (text locale (:label-key regional))]
-     [:p.hero-temp.regional-temp (:shown regional)]
+     [:p.regional-temp (:shown regional)]
      [:p (case (:relation regional)
            :warmer (text-with locale :regional.warmer {:delta (domain/display-delta (:delta regional) unit)})
            :cooler (text-with locale :regional.cooler {:delta (domain/display-delta (:delta regional) unit)})
@@ -353,12 +413,14 @@
 
 (defn- dew-card [locale unit dew]
   [:section.card
-   [:h2 (text locale :dew.title)]
+   [:div.section-heading
+    [:h2.section-title (text locale :dew.title)]
+    [:span.section-meta (text locale :dew.meta)]]
    (if (= (:label-key dew) :dew.unavailable)
      [:p (text locale :dew.unavailable)]
      [:div
       [:p.hero-meta
-       (temp (:dew-point dew) unit)
+       [:span.dew-temp (temp (:dew-point dew) unit)]
        " · "
        [:span {:class (str "badge dew-" (or (label-tail (:label-key dew)) "unavailable"))}
         (text locale (:label-key dew))]]
@@ -369,7 +431,8 @@
 
 (defn- risks-card [locale risks]
   [:section.card
-   [:h2 (text locale :risks.title)]
+   [:div.section-heading
+    [:h2.section-title (text locale :risks.title)]]
    [:p.disclaimer (text locale :risks.disclaimer)]
    (if (empty? risks)
      [:p (text locale :risks.none)]
@@ -393,14 +456,22 @@
         unit @(rf/subscribe [:unit])
         status @(rf/subscribe [:status])
         error @(rf/subscribe [:error])
-        forecast @(rf/subscribe [:forecast])]
+        forecast @(rf/subscribe [:forecast])
+        cue @(rf/subscribe [:day-cue])]
     [:<>
      [:a.skip {:href "#forecast"} (text locale :nav.skip)]
-     (masthead locale unit (nil? forecast))
+     (topbar locale unit (nil? forecast))
      [:main#forecast.page {:tab-index "-1"}
-      (when forecast
-        (hero locale unit forecast @(rf/subscribe [:day-cue])))
-      (search-panel locale @(rf/subscribe [:search]) @(rf/subscribe [:geo]))
+      [:div.today-hero
+       (when forecast
+         [:<>
+          (hero locale unit forecast)
+          (day-cue-block locale cue)
+          [:div.day-cue-action
+           [voice-bar/voice-band]]])
+       [:div.hero-actions
+        (search-panel locale @(rf/subscribe [:search]))
+        (location-control locale @(rf/subscribe [:geo]))]]
       (when (= status :loading)
         [:p.status {:role "status" :aria-live "polite"} (text locale :status.loading)])
       (when error
@@ -409,15 +480,15 @@
       (when-not forecast
         [voice-bar/voice-band])
       (when forecast
-        [:div.stack
+        [:div.content-grid
          (trend-card locale unit @(rf/subscribe [:hour-trend]))
          (rain-card locale @(rf/subscribe [:rain]))
-         (outlook-card locale unit @(rf/subscribe [:outlook]))
-         (uv-card locale @(rf/subscribe [:uv]))
-         (sun-card locale @(rf/subscribe [:sun]))
-         (air-card locale @(rf/subscribe [:air]))
-         (regional-card locale unit @(rf/subscribe [:regional]))
          (dew-card locale unit @(rf/subscribe [:dew]))
+         (sun-card locale @(rf/subscribe [:sun]))
+         (outlook-card locale unit @(rf/subscribe [:outlook]))
+         (regional-card locale unit @(rf/subscribe [:regional]))
+         (uv-card locale @(rf/subscribe [:uv]))
+         (air-card locale @(rf/subscribe [:air]))
          (risks-card locale @(rf/subscribe [:risks]))])]
      [:footer.site-footer
       [:p.version (text-with locale :footer.version {:version version/version})]
