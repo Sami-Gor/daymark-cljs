@@ -1124,7 +1124,9 @@ li.risk p:first-child { margin-top: 0; }
   .btn { min-height: 44px; padding: 10px 15px; font-size: 12px; }
 
   .content-grid { gap: 24px; margin-top: 46px; }
-  .card { padding: 16px 15px 18px; }
+  /* The mobile tightening applies to standard panels only.
+     Promo cards retain their original padding at every width. */
+  .card:not(.promo-card) { padding: 16px 15px 18px; }
 
   .rain-row li { grid-template-columns: 4.5rem 1fr auto; gap: 8px; }
   .day { grid-template-columns: 1.1rem minmax(4rem, 0.8fr) minmax(0, 1fr) auto; gap: 3px 8px; }
