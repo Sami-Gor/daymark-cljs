@@ -46,6 +46,8 @@ jobs:
           java-version: '21'
       - uses: DeLaGuardo/setup-clojure@12.5
         with:
+          # sync-static compiles Garden styles and needs the Clojure CLI.
+          cli: 1.12.0.1479
           bb: 1.4.192
       - uses: actions/setup-node@v4
         with:

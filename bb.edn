@@ -3,8 +3,13 @@
  {:requires ([babashka.process :refer [shell]]
             [clojure.edn :as edn])
 
+  generate:css
+  {:doc "Compile Garden styles to assets/public/styles.css"
+   :task (shell "clojure -M -e '(require (quote daymark.styles)) (daymark.styles/generate!)'")}
+
   sync-static
-  {:doc "Copy static assets into dist/public"
+  {:depends [generate:css]
+   :doc "Copy static assets into dist/public"
    :task (do
            (shell "mkdir -p dist/public")
            (shell "cp -R assets/public/. dist/public/"))}
