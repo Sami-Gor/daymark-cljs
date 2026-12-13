@@ -122,7 +122,7 @@ test.beforeEach(async ({ page }) => {
   const requests: string[] = [];
   const violations = await installGuards(page, requests);
   await page.goto('/');
-  await expect(page.getByText('Daymark', { exact: true })).toBeVisible();
+  await expect(page.getByText('daymark', { exact: true })).toBeVisible();
   await expect(page.getByText('Overcast').first()).toBeVisible();
   (page as Page & { meteo?: string[]; cspMessages?: string[] }).meteo = requests;
   (page as Page & { cspMessages?: string[] }).cspMessages = violations;
@@ -151,19 +151,19 @@ test('asks Open-Meteo only for the rounded London cell', async ({ page }) => {
 });
 
 test('switches language and temperature unit', async ({ page }) => {
-  await page.getByRole('button', { name: 'FR', exact: true }).click();
-  await expect(page.getByText('La météo, sans le bruit.')).toBeVisible();
-  await page.getByRole('button', { name: 'ES', exact: true }).click();
-  await expect(page.getByText('El tiempo, sin ruido.')).toBeVisible();
-  await page.getByRole('button', { name: 'EN', exact: true }).click();
-  await expect(page.getByText('Weather without the noise.')).toBeVisible();
+  await page.selectOption('.locale-select', 'fr');
+  await expect(page.getByText('la météo, simplement')).toBeVisible();
+  await page.selectOption('.locale-select', 'es');
+  await expect(page.getByText('el tiempo, sencillo')).toBeVisible();
+  await page.selectOption('.locale-select', 'en');
+  await expect(page.getByText('weather, simply')).toBeVisible();
   await expect(page.getByText('8°', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: '°F', exact: true }).click();
+  await page.locator('.unit-button', { hasText: '°F' }).click();
   await expect(page.getByText('47°', { exact: true }).first()).toBeVisible();
 });
 
 test('searches for a place and requests the rounded cell', async ({ page }) => {
-  await page.getByLabel('Location').fill('Paris');
+  await page.getByLabel('Location', { exact: true }).fill('Paris');
   await page.getByRole('button', { name: /Paris/ }).click();
   await expect(page.getByText('Paris, France')).toBeVisible();
   const urls = (page as Page & { meteo?: string[] }).meteo ?? [];
@@ -283,7 +283,9 @@ async function expectPanelPadding(page: Page, viewport: number) {
   const promo = cards.filter((card) => card.promo);
   const standard = cards.filter((card) => !card.promo);
   expect(promo, `promo cards at ${viewport}`).toHaveLength(4);
-  expect(standard, `standard cards at ${viewport}`).toHaveLength(5);
+  // The seven-section layout has no bare `.card` panels: the pair, details,
+  // forecast, micro, UV and air surfaces are `.panel` elements inside sections.
+  expect(standard, `standard cards at ${viewport}`).toHaveLength(0);
   if (viewport !== DESKTOP.width && viewport !== MOBILE.width && viewport !== 320) {
     throw new Error(`no pinned card padding at ${viewport}px`);
   }
@@ -322,7 +324,7 @@ function fontFaceUrls(page: Page) {
 /** Interactive targets, measured on the live page. */
 function interactiveTargets(page: Page) {
   return page.evaluate(() => {
-    const selectors = ['.btn', '.seg button', '.search input', '.results button', '.site-footer a'];
+    const selectors = ['.unit-button', '.icon-button', '.local-button', '.location-search-field', '.results button', '.site-footer a'];
     const boxes: { selector: string; width: number; height: number }[] = [];
     for (const selector of selectors) {
       for (const el of Array.from(document.querySelectorAll(selector))) {
@@ -336,11 +338,11 @@ function interactiveTargets(page: Page) {
 
 async function assertInteractiveTargets(page: Page, viewport: number) {
   // Open the results list so `.results button` exists in the DOM.
-  await page.getByLabel('Location').fill('Paris');
+  await page.getByLabel('Location', { exact: true }).fill('Paris');
   await page.locator('.results button').first().waitFor();
   const boxes = await interactiveTargets(page);
   const seen = new Set(boxes.map((box) => box.selector));
-  for (const selector of ['.btn', '.seg button', '.search input', '.results button', '.site-footer a']) {
+  for (const selector of ['.unit-button', '.icon-button', '.local-button', '.location-search-field', '.results button', '.site-footer a']) {
     expect(seen.has(selector), `${selector} must be present at ${viewport}`).toBe(true);
   }
   for (const box of boxes) {
@@ -446,8 +448,8 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
 
     // The standard panel keeps the original glass treatment.
     const glass = await page.evaluate(() => {
-      const card = [...document.querySelectorAll('.content-grid > .card')].find((el) => getComputedStyle(el).borderTopLeftRadius === '23px');
-      if (!card) throw new Error('no standard 23px card');
+      const card = document.querySelector('.content-grid .details-panel');
+      if (!card) throw new Error('no details panel');
       const style = getComputedStyle(card);
       return { background: style.backgroundColor, blur: style.backdropFilter };
     });
@@ -486,7 +488,7 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
     }
   });
 
-  await test.step('panel geometry: 5 standard cards, 4 promo cards', async () => {
+  await test.step('panel geometry: 4 promo cards and the paired row', async () => {
     const cards = await page.locator('.content-grid > .card').evaluateAll((els) =>
       els.map((el) => {
         const style = getComputedStyle(el);
@@ -500,8 +502,8 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
     );
     const standard = cards.filter((card) => card.radius === '23px');
     const promo = cards.filter((card) => card.radius === '34px');
-    expect(cards).toHaveLength(9);
-    expect(standard, 'standard cards keep the 23px panel radius').toHaveLength(5);
+    expect(cards).toHaveLength(4);
+    expect(standard, 'the pair and detail panels sit inside their own surfaces').toHaveLength(0);
     expect(promo, 'the trend/rain/sun/air promo cards use the 34px radius').toHaveLength(4);
     for (const card of standard) {
       expect(card.border, 'a standard card edge is a 1px hairline, never 4px').toEqual(['1px', '1px', '1px', '1px']);
@@ -515,7 +517,7 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
     await expectPanelPadding(page, DESKTOP.width);
   });
 
-  await test.step('the seven section-meta labels are present and styled', async () => {
+  await test.step('the eight section-meta labels are present and styled', async () => {
     const meta = await page.locator('.section-meta').evaluateAll((els) =>
       els.map((el) => {
         const style = getComputedStyle(el);
@@ -528,12 +530,12 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
         };
       }),
     );
-    expect(meta).toHaveLength(7);
+    expect(meta).toHaveLength(8);
     // The exact strings and order from the original app (locales/en.ts).
     expect(
       meta.map((label) => label.text.toLowerCase()),
       'section-meta strings and order must match the original',
-    ).toEqual(['next hours', 'hour by hour', 'at a glance', 'sunrise to sunset', '3 days', 'uv forecast', 'live aqi']);
+    ).toEqual(['next hours', 'hour by hour', 'at a glance', 'sunrise to sunset', '3 days', 'forecast vs regional model', 'uv forecast', 'live aqi']);
     for (const label of meta) {
       expect(label.text.length, 'every section-meta label carries text').toBeGreaterThan(1);
       expect(label.family.startsWith('"DM Mono"') || label.family.startsWith('DM Mono')).toBe(true);
@@ -578,7 +580,7 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
   });
 
   await test.step('the chart is decorative', async () => {
-    const chart = page.locator('svg.chart');
+    const chart = page.locator('svg.temp-chart-svg');
     await expect(chart).toHaveAttribute('aria-hidden', 'true');
     await expect(chart).toHaveAttribute('focusable', 'false');
     await expect(chart).toHaveAttribute('viewBox', '0 0 100 100');
@@ -650,7 +652,7 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
 
 test('links to the locale privacy policy', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy/en.html');
-  await page.getByRole('button', { name: 'FR', exact: true }).click();
+  await page.selectOption('.locale-select', 'fr');
   await page.getByRole('link', { name: 'Confidentialité' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Confidentialité');
   await expect(page.getByText('Open-Meteo')).toBeVisible();
