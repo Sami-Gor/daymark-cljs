@@ -4,7 +4,7 @@
   "description": "Weather without the noise — calm, private, zero tracking.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#faf8f5",
-  "theme_color": "#1c1917",
+  "background_color": "#E7F4F8",
+  "theme_color": "#E7F4F8",
   "icons": []
 }

@@ -144,6 +144,10 @@
 (when-not (str/includes? (slurp "assets/public/_headers") "frame-ancestors 'none'")
   (fail! "SECURITY VIOLATION: assets/public/_headers is missing CSP directive frame-ancestors 'none'"))
 (check-csp "assets/public/index.html")
+(doseq [path ["assets/public/privacy/en.html"
+              "assets/public/privacy/fr.html"
+              "assets/public/privacy/es.html"]]
+  (check-csp path))
 
 ;; 4. Speech APIs, trackers, cookies, and storage boundaries.
 (doseq [file (concat (fs/glob "src" "**/*.{cljs,clj,js,ts}")

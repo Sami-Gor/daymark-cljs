@@ -2,6 +2,7 @@
 
 (def dict
   {:app.tagline "La météo, sans le bruit."
+   :nav.skip "Aller à la prévision"
    :search.label "Lieu"
    :search.placeholder "Rechercher un lieu"
    :search.use-location "Utiliser ma position"
@@ -34,9 +35,11 @@
    :day-cue.snow "Une journée neigeuse"
    :hero.feels-like "Ressenti {value}"
    :trend.title "Heures à venir"
-   :trend.peak "Max."
    :rain.title "Risque de pluie"
+   :rain.peak-around "Au plus haut vers {time}."
+   :rain.none "Pas de pluie sur ces heures."
    :outlook.title "Trois jours"
+   :common.today "Aujourd'hui"
    :outlook.today "Aujourd'hui"
    :outlook.tomorrow "Demain"
    :outlook.precip "{value} % de pluie"
@@ -168,4 +171,18 @@
    :voice.answer.sun "Le lever est à {sunrise} et le coucher à {sunset}."
    :voice.answer.outlook "{day} : {condition}, {high} et {low}."
    :voice.answer.unknown "Je peux parler de la température, de la pluie, des UV, de l'air, du vent, du soleil ou de demain."
+   ;; Section-heading meta rows (the DM Mono label beside each section
+   ;; title) plus the hero feels-like label, which the original renders
+   ;; before a <strong> value.
+   :hero.feels-like-label "Ressenti"
+   :trend.meta "prochaines heures"
+   :rain.meta "heure par heure"
+   :dew.meta "en un coup d'œil"
+   :sun.meta "du lever au coucher"
+   :outlook.meta "3 jours"
+   :uv.meta "Prévision UV"
+   :air.meta "AQI en direct"
+   :footer.version "Version {version}"
+   :footer.open-meteo "Prévisions par Open-Meteo"
+   :footer.support "Soutenir sur Ko-fi"
    :privacy.link "Confidentialité"})

@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';"
@@ -12,7 +12,24 @@
   </head>
   <body>
     <article class="privacy">
-      <p><a href="/">Daymark</a></p>
+      <p class="privacy-brand">
+        <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="16" cy="11.5" r="4"></circle>
+            <path d="M16 3.5v2.25"></path>
+            <path d="M8.9 6.2 10.5 7.75"></path>
+            <path d="M23.1 6.2 21.5 7.75"></path>
+            <path d="M16 15.5V22"></path>
+            <path d="M6 23.5h20"></path>
+          </g>
+        </svg>
+        <a href="/">Daymark</a>
+      </p>
+      <nav class="privacy-lang" aria-label="Idioma">
+        <a href="/privacy/en.html" hreflang="en" lang="en">English</a>
+        <a href="/privacy/fr.html" hreflang="fr" lang="fr">Français</a>
+        <a href="/privacy/es.html" hreflang="es" lang="es" aria-current="page">Español</a>
+      </nav>
       <h1>Privacidad</h1>
       <p>Daymark es una aplicación del tiempo sin cuenta de Daymark y sin servidor de Daymark. Esta página es un archivo estático.</p>
       <h2>Lo que Daymark no hace</h2>
