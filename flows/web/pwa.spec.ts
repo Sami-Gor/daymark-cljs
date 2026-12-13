@@ -222,10 +222,79 @@ function contrast(foreground: string, background: string) {
 const DESKTOP = { width: 1280, height: 800 };
 const MOBILE = { width: 390, height: 800 };
 
+type PxAssert = (
+  actual: unknown,
+  message?: string,
+) => { toBe: (expected: boolean) => void; toBeLessThanOrEqual: (expected: number) => void };
+
 /** Pin a computed pixel length. ±0.5px absorbs fractional layout rounding. */
-function expectPx(actual: number, expected: number, label: string) {
-  expect(Number.isFinite(actual), `${label} must be a finite px length, got ${actual}`).toBe(true);
-  expect(Math.abs(actual - expected), `${label}: expected ${expected}px ±0.5, got ${actual}px`).toBeLessThanOrEqual(0.5);
+function expectPx(actual: number, expected: number, label: string, assert: PxAssert = expect) {
+  assert(Number.isFinite(actual), `${label} must be a finite px length, got ${actual}`).toBe(true);
+  assert(Math.abs(actual - expected), `${label}: expected ${expected}px ±0.5, got ${actual}px`).toBeLessThanOrEqual(0.5);
+}
+
+type CardPadding = {
+  title: string;
+  promo: boolean;
+  paddingTop: number;
+  paddingRight: number;
+  paddingBottom: number;
+  paddingLeft: number;
+};
+
+/** Promo padding is 20/16/16/16 at every width. Standard panels are 20/22/22/22 until the ≤520px tightening. */
+const PROMO_PADDING = [20, 16, 16, 16] as const;
+const STANDARD_DESKTOP_PADDING = [20, 22, 22, 22] as const;
+const STANDARD_MOBILE_PADDING = [16, 15, 18, 15] as const;
+
+function readCardPadding(page: Page) {
+  return page.locator('.content-grid > .card').evaluateAll((els) =>
+    els.map((el) => {
+      const style = getComputedStyle(el);
+      return {
+        title: (el.querySelector('.section-title')?.textContent ?? '').trim(),
+        promo: el.classList.contains('promo-card'),
+        paddingTop: parseFloat(style.paddingTop),
+        paddingRight: parseFloat(style.paddingRight),
+        paddingBottom: parseFloat(style.paddingBottom),
+        paddingLeft: parseFloat(style.paddingLeft),
+      };
+    }),
+  );
+}
+
+function expectPadding(
+  box: CardPadding,
+  [top, right, bottom, left]: readonly [number, number, number, number],
+  card: string,
+  viewport: number,
+) {
+  // Soft so a promo miss and a standard-panel miss in the same run are both reported.
+  const assert = expect.soft as PxAssert;
+  expectPx(box.paddingTop, top, `${card} paddingTop at ${viewport}`, assert);
+  expectPx(box.paddingRight, right, `${card} paddingRight at ${viewport}`, assert);
+  expectPx(box.paddingBottom, bottom, `${card} paddingBottom at ${viewport}`, assert);
+  expectPx(box.paddingLeft, left, `${card} paddingLeft at ${viewport}`, assert);
+}
+
+/** All four sides, for every promo card and every standard card. */
+async function expectPanelPadding(page: Page, viewport: number) {
+  const cards = await readCardPadding(page);
+  const promo = cards.filter((card) => card.promo);
+  const standard = cards.filter((card) => !card.promo);
+  expect(promo, `promo cards at ${viewport}`).toHaveLength(4);
+  expect(standard, `standard cards at ${viewport}`).toHaveLength(5);
+  if (viewport !== DESKTOP.width && viewport !== MOBILE.width && viewport !== 320) {
+    throw new Error(`no pinned card padding at ${viewport}px`);
+  }
+  const standardPadding = viewport === DESKTOP.width ? STANDARD_DESKTOP_PADDING : STANDARD_MOBILE_PADDING;
+  // Standard panels first, then promo cards.
+  standard.forEach((card, index) => {
+    expectPadding(card, standardPadding, `standard card ${index + 1} (${card.title})`, viewport);
+  });
+  promo.forEach((card, index) => {
+    expectPadding(card, PROMO_PADDING, `promo card ${index + 1} (${card.title})`, viewport);
+  });
 }
 
 /** Every URL referenced by a `src: url(...)` inside an @font-face rule. */
@@ -442,6 +511,8 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
       expect(card.background, 'a promo card is painted with a gradient').toContain('gradient');
       expect(card.border, 'a promo card edge is a 1px hairline, never 4px').toEqual(['1px', '1px', '1px', '1px']);
     }
+
+    await expectPanelPadding(page, DESKTOP.width);
   });
 
   await test.step('the seven section-meta labels are present and styled', async () => {
@@ -554,6 +625,11 @@ test('locks the shell, the original identity, and the landmarks', async ({ page 
     for (const width of mobile.wide) {
       expect(Math.abs(width - mobile.gridWidth), `.section-wide card must span the single 390px column, got ${width}px`).toBeLessThanOrEqual(1);
     }
+
+    await expectPanelPadding(page, MOBILE.width);
+    await page.setViewportSize({ width: 320, height: MOBILE.height });
+    await expectPanelPadding(page, 320);
+    await page.setViewportSize(MOBILE);
 
     await assertInteractiveTargets(page, MOBILE.width);
     await page.setViewportSize(DESKTOP);
