@@ -68,6 +68,18 @@
         (.format formatter date))
       (catch :default _ nil))))
 
+(defn format-hour
+  "Compact hour label for the five-point timelines: \"2 PM\" in English.
+   Other locales keep the app's existing 24-hour clock rather than switching to
+   the original's Intl hour-only form."
+  [iso locale]
+  (when (and (string? iso) (>= (count iso) 16))
+    (let [hour (js/parseInt (subs iso 11 13) 10)]
+      (if (= locale :en)
+        (let [hour12 (let [wrapped (mod hour 12)] (if (zero? wrapped) 12 wrapped))]
+          (str hour12 " " (t locale (if (< hour 12) :time.am :time.pm))))
+        (subs iso 11 16)))))
+
 (defn format-time
   "Wall-clock time from an Open-Meteo local timestamp. No timezone conversion."
   [iso locale]

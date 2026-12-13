@@ -203,60 +203,22 @@ button, input { font: inherit; color: inherit; }
 
 .mark { color: var(--accent); display: block; width: 38px; height: 38px; flex: none; }
 
-.wordmark {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-  color: var(--ink);
-}
+
 
 /* Before the forecast lands the wordmark carries the page heading. */
-h1.wordmark { font-size: 28px; }
 
-.tagline {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-}
 
-.controls { display: flex; align-items: center; gap: 10px; }
 
-.seg {
-  display: flex;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card-translucent);
-}
 
-.seg button {
-  border: 0;
-  background: transparent;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 5px 9px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 11px;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
 
-.seg button:hover { color: var(--ink); background: var(--well); }
 
-.seg button[aria-pressed="true"] {
-  color: #43310A;
-  background: var(--sun);
-  font-weight: 500;
-}
+
+
+
+
+
+
+
 
 /* -------------------------------------------------------- hero atmosphere
    The original paints a warm sun glow and a cool wash behind the hero. */
@@ -389,6 +351,14 @@ h1.wordmark { font-size: 28px; }
   align-items: center;
   gap: 8px;
   margin-top: 15px;
+}
+
+/* The original keeps search and "Use my location" on one row: its controls are
+   134px wide, ours 144px because of the 44px target, which would push the row
+   over 707px at 768 and wrap. Allowing the search to flex-shrink keeps the
+   original's single row without changing any width. */
+@media (min-width: 521px) {
+  .hero-actions { flex-wrap: nowrap; }
 }
 
 /* ---------------------------------------------------------------- search */
@@ -747,64 +717,107 @@ h3 {
 
 .hour-labels .peak { color: var(--accent); font-weight: 700; }
 
-/* ------------------------------------------------------------------ rain */
-
+/* ------------------------------------------------------------------ rain
+   Original composition (index.css .rain-summary / .rain-timeline / .rain-point):
+   a peak-first summary, then a five-point droplet timeline with the percentage
+   under its droplet and the time under the percentage, joined by a hairline. */
 .rain-summary {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
   margin: 0;
+  padding: 2px 0 0;
   text-align: center;
-  color: var(--muted);
-  font-size: 13px;
 }
 
-.rain-summary p { margin: 4px 0 0; }
-
-.rain-summary strong {
-  display: block;
+.rain-peak {
   font-family: var(--serif);
-  font-size: clamp(46px, 7vw, 62px);
+  font-size: clamp(46px, 13vw, 62px);
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
   color: var(--accent);
 }
 
-.rain-row {
-  margin: 18px 0 0;
+.rain-peak-note { margin: 0; color: var(--muted); font-size: 14px; }
+
+.rain-timeline {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(4px, 2vw, 18px);
+  max-width: 430px;
+  margin: 20px auto 0;
   padding: 0;
   list-style: none;
 }
 
-.rain-row li {
-  display: grid;
-  grid-template-columns: 5.5rem 1fr auto;
-  gap: 12px;
-  align-items: center;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line);
+.rain-timeline::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 17px;
+  height: 1px;
+  background: hsl(203 40% 86%);
+  z-index: 0;
 }
 
-.rain-row li:last-child { border-bottom: 0; }
+.rain-point {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+}
 
-.rain-row li > span:first-child {
+.rain-drop-wrap {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: hsl(0 0% 100% / 0.94);
+}
+
+.rain-drop { color: hsl(203 72% 86%); transition: transform 0.3s ease; }
+.rain-i2 .rain-drop { color: hsl(203 72% 76%); }
+.rain-i3 .rain-drop { color: hsl(203 72% 62%); }
+.rain-i4 .rain-drop { color: hsl(203 72% 50%); }
+.rain-i5 .rain-drop { color: hsl(203 72% 40%); }
+
+.rain-point-value {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.rain-point-time {
   font-family: var(--mono);
   font-size: 10px;
   color: var(--muted);
   white-space: nowrap;
 }
 
-.rain-row strong {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--accent);
-  text-align: right;
+.rain-point-peak .rain-drop-wrap {
+  background: #fff;
+  box-shadow: 0 0 0 7px hsl(203 74% 55% / 0.14), 0 6px 14px hsl(203 74% 55% / 0.28);
 }
 
-.rain-meter { width: 100%; height: 14px; display: block; }
-.rain-meter .track { fill: rgba(160, 206, 232, 0.45); }
-.rain-meter .fill { fill: var(--rain-fill); }
+.rain-point-peak .rain-drop { transform: scale(1.18); }
+.rain-point-peak .rain-point-value { color: var(--accent); font-weight: 700; }
+.rain-point-peak .rain-point-time { color: var(--ink); }
 
-.rain-row li.is-peak strong { color: var(--ink); font-weight: 700; }
+.promo-rain .promo-panel > .rain-footer {
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid hsl(197 31% 84% / 0.6);
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
 
 /* --------------------------------------------------------------- outlook */
 
@@ -846,26 +859,154 @@ h3 {
 
 /* -------------------------------------------------------------------- UV */
 
-.uv-now { display: flex; gap: 12px; align-items: center; margin: 0; }
+/* Continuous AQI scale — the original's 6px segmented bar with a ring marker
+   sitting on it (index.css .air-scale / .air-marker). Kept as HTML rather than
+   an SVG: a viewBox with `height: auto` scaled the bar's height with the card
+   width, which is what turned it into fat pills with a floating black dot. */
+.scale {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 6px;
+  margin: 18px 0 8px;
+  border-radius: 999px;
+}
 
-.uv-now strong {
+.scale-seg { display: block; flex: 1 1 0; height: 100%; }
+.scale-seg:first-child { border-radius: 999px 0 0 999px; }
+.scale-seg:last-child { border-radius: 0 999px 999px 0; }
+
+.scale-seg.aq-good { background: #3FB98A; }
+.scale-seg.aq-moderate { background: #E8B93F; }
+.scale-seg.aq-sensitive { background: #E8763F; }
+.scale-seg.aq-unhealthy { background: var(--chip-red); }
+.scale-seg.aq-very-unhealthy { background: var(--chip-purple); }
+.scale-seg.aq-hazardous { background: var(--chip-maroon); }
+
+.scale-marker {
+  position: absolute;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+}
+
+.scale-marker i {
+  position: absolute;
+  inset: 2px;
+  display: block;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Hourly UV strip — the original's vertical bars (index.css .uv-timeline). */
+.uv-timeline {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0 6px;
+  list-style: none;
+}
+
+.uv-timeline-col {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 44px;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.uv-timeline-bar-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 46px;
+}
+
+.uv-timeline-bar {
+  display: block;
+  width: 9px;
+  max-width: 72%;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.uv-timeline-bar.uv-low { background: #52B788; }
+.uv-timeline-bar.uv-moderate { background: #D9B33A; }
+.uv-timeline-bar.uv-high { background: #E28A3C; }
+.uv-timeline-bar.uv-very-high { background: #C4523F; }
+.uv-timeline-bar.uv-extreme { background: #8A5AA8; }
+.uv-timeline-bar.uv-unavailable { background: var(--well); }
+
+.uv-timeline-time {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 3-day UV outlook — the original's mini cards (index.css .uv-days / .uv-day).
+   Previously these li elements reused `.day`, the three-day forecast grid, so
+   four grid columns were applied to two children and the label/value collided. */
+.uv-days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uv-day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 15px 16px 16px;
+  border: 1px solid rgba(202, 220, 227, 0.7);
+  border-radius: 16px;
+  background: rgba(242, 250, 252, 0.55);
+}
+
+.uv-day-label {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.uv-day-value {
   font-family: var(--serif);
-  font-size: 54px;
-  font-weight: 500;
-  line-height: 0.9;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
   color: var(--ink);
 }
 
-.scale { width: 100%; height: auto; display: block; margin: 16px 0 4px; }
-.scale-marker { fill: var(--ink); }
+.uv-day-level { font-size: 11px; color: var(--muted); }
 
-.uv-low, .aq-good { fill: var(--chip-green); }
-.uv-moderate, .aq-moderate { fill: var(--chip-amber); }
-.uv-high, .aq-sensitive { fill: var(--chip-orange); }
-.uv-very-high, .aq-unhealthy { fill: var(--chip-red); }
-.uv-extreme { fill: var(--chip-violet); }
-.aq-very-unhealthy { fill: var(--chip-purple); }
-.aq-hazardous { fill: var(--chip-maroon); }
+.uv-day-track {
+  display: block;
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.uv-day-track span { display: block; height: 100%; border-radius: 999px; background: var(--muted); }
+.uv-day-track .uv-low { background: #52B788; }
+.uv-day-track .uv-moderate { background: #D9B33A; }
+.uv-day-track .uv-high { background: #E28A3C; }
+.uv-day-track .uv-very-high { background: #C4523F; }
+.uv-day-track .uv-extreme { background: #8A5AA8; }
+.uv-day-track .uv-unavailable { background: var(--well); }
 
 .uv-window {
   padding-left: 12px;
@@ -876,16 +1017,14 @@ h3 {
 
 /* ----------------------------------------------------------------- air */
 
-.pollutants,
-.sun-facts {
+.pollutants {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px 16px;
   margin: 16px 0 0;
 }
 
-.pollutants dt,
-.sun-facts dt {
+.pollutants dt {
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.06em;
@@ -893,8 +1032,7 @@ h3 {
   color: var(--muted);
 }
 
-.pollutants dd,
-.sun-facts dd {
+.pollutants dd {
   margin: 2px 0 0;
   font-family: var(--serif);
   font-size: 18px;
@@ -929,12 +1067,117 @@ h3 {
 .badge.dew-muggy { background: var(--tint-rose); color: var(--ink-rose); }
 .badge.uv-unavailable, .badge.aq-unavailable, .badge.dew-unavailable { background: var(--well); color: var(--muted); }
 
-/* ------------------------------------------------------------------ sun */
+/* ------------------------------------------------------------------ sun
+   Original arc (index.css .sun-panel-art … .promo-sun .sun-value): solar noon
+   and total daylight in the head, the bezier arc with the sun on the path at
+   the current position, and sunrise / sunset under the two ends. */
+.sun-panel-art { min-height: 300px; }
 
-.sun-arc { width: 100%; height: auto; display: block; }
-.sun-arc .horizon { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
-.sun-arc .arc { fill: none; stroke: var(--sun-fill); stroke-width: 2.5; stroke-linecap: round; }
-.sun-arc .sun-dot { fill: var(--sun-fill); stroke: var(--card); stroke-width: 2; }
+.sun-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sun-now { display: grid; gap: 2px; }
+
+.sun-now-value {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.sun-noon { font-family: var(--serif); font-size: 20px; }
+
+.sun-total { display: grid; text-align: right; }
+
+.sun-total strong {
+  font-family: var(--serif);
+  font-size: 27px;
+  letter-spacing: -0.02em;
+}
+
+.sun-total span {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.sun-arc {
+  position: relative;
+  height: clamp(148px, 42vw, 200px);
+  margin: 16px 6px 0;
+}
+
+.sun-arc-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sun-arc-path {
+  stroke: var(--sun-fill);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.sun-horizon {
+  stroke: hsl(224 38% 18% / 0.18);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.sun-dot {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, hsl(45 100% 74%), hsl(42 96% 55%));
+  box-shadow: 0 0 0 7px hsl(45 96% 62% / 0.22), 0 6px 16px hsl(42 96% 55% / 0.45);
+  transition: left 1s cubic-bezier(0.22, 1, 0.36, 1), top 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sun-noon-tick {
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  width: 1px;
+  height: 10px;
+  transform: translateX(-50%);
+  background: hsl(42 96% 55% / 0.5);
+}
+
+.promo-sun .sun-times {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.promo-sun .sun-item { display: grid; gap: 2px; }
+.promo-sun .sun-item-end { text-align: right; }
+
+.promo-sun .sun-label {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.promo-sun .sun-value { margin-top: 3px; font-family: var(--serif); font-size: 17px; }
+
+@media (min-width: 900px) {
+  .sun-arc { margin-left: 40px; margin-right: 40px; }
+}
 
 /* ------------------------------------------------------------- regional */
 
@@ -1077,6 +1320,571 @@ li.risk p:first-child { margin-top: 0; }
 
 /* ------------------------------------------------------------ responsive */
 
+/* ===================================================== P2 — seven sections
+   Rules below are the original React components (index.css), with the token
+   names mapped onto this stylesheet: the paired row, The useful bits, A look
+   ahead, Regional comparison, the Temperature chart, and the UV / AQI cards. */
+
+.pair-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 18px 16px;
+  border-radius: 34px;
+  border: 1px solid rgba(202, 220, 227, 0.65);
+  background: linear-gradient(180deg, hsl(205 62% 97%) 0%, hsl(0 0% 100% / 0.96) 46%);
+  box-shadow: 0 30px 56px -36px hsl(210 45% 22% / 0.5), 0 10px 24px -18px hsl(210 45% 22% / 0.28);
+}
+
+.pair-card > section { min-width: 0; }
+.pair-card > section + section {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(202, 220, 227, 0.7);
+}
+.pair-card .panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* The original `.panel` surface: the glass card the four panels sit on.
+   (The nine-section layout stretched `.card` instead; P2 components use the
+   original class name, so it needs the original surface here.) */
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--card-translucent);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Inside the paired row the regional section is a column, not a full-width
+   band: .micro-wide would otherwise span both columns and force a second row. */
+.pair-card > .micro-wide { grid-column: auto; }
+
+.details-wide { grid-column: 1 / -1; }
+.uv-wide { grid-column: 1 / -1; }
+.air-wide { grid-column: 1 / -1; }
+.micro-wide { grid-column: 1 / -1; }
+
+/* --- The useful bits ------------------------------------------------- */
+.details-panel { padding: 16px; }
+.detail-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.detail {
+  min-height: 0;
+  padding: 15px 16px;
+  border: 1px solid rgba(202, 220, 227, 0.65);
+  border-radius: 18px;
+  background: hsl(0 0% 100% / 0.72);
+}
+.detail-icon { color: var(--accent); margin-bottom: 14px; }
+.detail-icon .icon { width: 17px; height: 17px; }
+.detail-label {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.detail-value { margin-top: 5px; font-family: var(--serif); font-size: 20px; font-weight: 600; }
+.detail-sub { color: var(--muted); font-size: 11px; }
+.detail-dew { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; align-items: stretch; }
+.dew-main { min-width: 0; }
+.dew-scale { position: relative; display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 8px; min-height: 156px; }
+.dew-scale-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 999px;
+  background: var(--well);
+}
+.dew-scale-seg { display: block; min-height: 0; }
+.dew-scale-seg:first-child { border-radius: 999px 999px 0 0; }
+.dew-scale-seg:last-child { border-radius: 0 0 999px 999px; }
+.dew-band-dry { background: hsl(199 72% 82%); }
+.dew-band-comfortable { background: hsl(157 45% 76%); }
+.dew-band-slightly-humid { background: hsl(48 82% 74%); }
+.dew-band-humid { background: hsl(28 82% 74%); }
+.dew-band-very-humid { background: hsl(12 76% 75%); }
+.dew-band-muggy { background: hsl(350 56% 74%); }
+.dew-scale-marker {
+  position: absolute;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: hsl(0 0% 100%);
+  border: 3px solid var(--accent);
+  box-shadow: 0 2px 8px hsl(210 45% 22% / 0.35);
+  transition: top 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dew-scale-labels { position: relative; }
+.dew-scale-label {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dew-pill {
+  display: inline-flex;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.dew-pill.dew-dry, .dew-pill.dew-comfortable { color: hsl(157 46% 28%); background: hsl(157 48% 78% / 0.42); }
+.dew-pill.dew-slightly-humid { color: hsl(37 71% 35%); background: hsl(44 88% 67% / 0.58); }
+.dew-pill.dew-humid { color: hsl(21 71% 37%); background: hsl(25 85% 67% / 0.6); }
+.dew-pill.dew-very-humid { color: hsl(350 62% 36%); background: hsl(350 72% 78% / 0.5); }
+.dew-pill.dew-muggy { color: hsl(9 69% 38%); background: hsl(10 77% 67% / 0.58); }
+.dew-pill.dew-unavailable { color: var(--muted); background: var(--well); }
+.dew-explainer { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+/* --- A look ahead ---------------------------------------------------- */
+.forecast-panel { padding: 12px; }
+.day-row {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) 45px minmax(76px, 1fr) 80px;
+  align-items: center;
+  gap: 10px;
+  min-height: 65px;
+  border-bottom: 1px solid rgba(202, 220, 227, 0.72);
+}
+.day-row:last-child { border-bottom: 0; }
+.day-name { font-size: 12px; font-weight: 700; }
+.day-date { display: block; margin-top: 3px; color: var(--muted); font-family: var(--mono); font-size: 9px; font-weight: 400; }
+.day-icon { justify-self: center; color: var(--accent); }
+.day-icon .icon { width: 21px; height: 21px; }
+.temps { display: flex; gap: 8px; align-items: baseline; }
+.high { font-family: var(--serif); font-size: 18px; font-weight: 600; }
+.low { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.rain-chance { color: var(--accent); font-family: var(--mono); font-size: 10px; text-align: right; }
+
+/* --- Regional comparison --------------------------------------------- */
+.micro-panel { padding: 0 20px 18px; overflow: hidden; }
+.micro-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(202, 220, 227, 0.8);
+}
+.micro-intro p { max-width: 620px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.micro-intro strong { flex: 0 0 auto; color: var(--muted); font-family: var(--mono); font-size: 11px; font-weight: 500; }
+.micro-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 15px; }
+.micro-row {
+  position: relative;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: rgba(242, 250, 252, 0.8);
+}
+.micro-metric { display: flex; align-items: center; gap: 7px; color: var(--accent); }
+.micro-metric .icon { width: 17px; height: 17px; }
+.micro-metric strong { color: var(--ink); font-size: 11px; }
+.micro-value-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 15px; }
+.micro-value-group span { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.micro-value-group small { color: var(--muted); font-family: var(--mono); font-size: 9px; text-transform: uppercase; }
+/* The original clips comparison values with `overflow: hidden` + ellipsis on a
+   63.6px column, which truncates "0.2 mm" by 2px in both apps. The values are
+   short by design, so let them paint into the 12px column gap instead of
+   showing an ellipsis. Typography, size and spacing are unchanged. */
+.micro-value-group b {
+  overflow: visible;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.micro-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 13px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+.micro-delta .icon { width: 13px; height: 13px; }
+.micro-delta-amber { color: hsl(37 71% 35%); }
+
+/* --- Temperature chart ----------------------------------------------- */
+.temp-chart { position: relative; height: clamp(142px, 38vw, 192px); margin-top: 4px; }
+.temp-chart-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.temp-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.temp-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(34, 108, 155, 0.16);
+}
+.temp-value {
+  position: absolute;
+  transform: translate(-50%, -170%);
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.temp-icon { position: absolute; top: 2px; transform: translateX(-50%); color: rgba(34, 108, 155, 0.72); }
+.temp-icon .icon { width: 14px; height: 14px; }
+.temp-times { display: flex; justify-content: space-between; margin-top: 10px; gap: 4px; }
+.temp-time { min-width: 0; font-family: var(--mono); font-size: 10px; color: var(--muted); text-align: center; }
+
+/* --- Sun on your skin (UV) -------------------------------------------- */
+.uv-panel { padding: 24px 26px 26px; }
+.uv-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; }
+.uv-now { min-width: 0; }
+.uv-kicker { display: block; color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: 0.07em; text-transform: uppercase; }
+.uv-score-line { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.uv-score-line strong { font-family: var(--serif); font-size: 54px; font-weight: 500; line-height: 0.9; }
+.uv-score.uv-low { color: hsl(157 46% 28%); }
+.uv-score.uv-moderate { color: hsl(37 71% 32%); }
+.uv-score.uv-high { color: hsl(21 71% 34%); }
+.uv-score.uv-very-high { color: hsl(9 69% 36%); }
+.uv-score.uv-extreme { color: hsl(324 52% 36%); }
+.uv-score.uv-unavailable { color: var(--ink); }
+.uv-badge {
+  display: inline-flex;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--well);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.uv-badge.uv-low { color: hsl(157 46% 28%); background: hsl(157 48% 74% / 0.4); }
+.uv-badge.uv-moderate { color: hsl(37 71% 32%); background: hsl(44 88% 67% / 0.5); }
+.uv-badge.uv-high { color: hsl(21 71% 34%); background: hsl(25 85% 67% / 0.5); }
+.uv-badge.uv-very-high, .uv-badge.uv-extreme { color: hsl(9 69% 36%); background: hsl(10 77% 67% / 0.5); }
+.uv-advice { max-width: 430px; margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.uv-window-note { max-width: 430px; margin: 8px 0 0; color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.45; }
+.uv-window-note-quiet { color: var(--muted); font-weight: 500; }
+.uv-peak-inline {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  padding: 18px 0 6px 26px;
+  border-left: 1px solid rgba(202, 220, 227, 0.8);
+  text-align: right;
+}
+.uv-peak-inline > span {
+  display: block;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.uv-peak-inline strong { display: block; margin-top: 4px; font-family: var(--serif); font-size: 18px; line-height: 1; }
+.uv-peak-inline small { display: block; margin-top: 3px; color: var(--muted); font-family: var(--mono); font-size: 9px; }
+.uv-subheading {
+  display: flex;
+  justify-content: space-between;
+  margin: 24px 0 12px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(202, 220, 227, 0.7);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.uv-hours { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+.uv-hour { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; color: var(--muted); }
+.uv-hour + .uv-hour { border-left: 1px solid rgba(202, 220, 227, 0.7); }
+.uv-hour span { font-family: var(--mono); font-size: 9px; }
+.uv-hour strong { font-family: var(--serif); font-size: 19px; font-weight: 600; }
+.uv-day-bar { width: 100%; height: 5px; margin-top: 12px; border-radius: 999px; background: rgba(220, 237, 242, 0.9); overflow: hidden; }
+.uv-day-bar i { display: block; height: 100%; border-radius: inherit; }
+.uv-day-bar .uv-low { background: hsl(157 46% 55%); }
+.uv-day-bar .uv-moderate { background: hsl(44 76% 55%); }
+.uv-day-bar .uv-high { background: hsl(25 80% 58%); }
+.uv-day-bar .uv-very-high { background: hsl(9 62% 52%); }
+.uv-day-bar .uv-extreme { background: hsl(324 52% 52%); }
+
+/* --- Air around you --------------------------------------------------- */
+.air-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; }
+.air-now { flex: 0 0 auto; }
+.air-kicker { display: block; color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: 0.07em; text-transform: uppercase; }
+.air-score-line { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.air-score-line strong { font-family: var(--serif); font-size: 54px; font-weight: 500; line-height: 0.9; }
+.air-score.aqi-good { color: #3FB98A; }
+.air-score.aqi-moderate { color: hsl(37 76% 40%); }
+.air-score.aqi-sensitive { color: hsl(21 71% 45%); }
+.air-score.aqi-unhealthy { color: hsl(9 58% 45%); }
+.air-score.aqi-very-unhealthy { color: hsl(272 55% 45%); }
+.air-score.aqi-hazardous { color: hsl(0 45% 35%); }
+.air-badge {
+  display: inline-flex;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--well);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.air-badge.aq-good { color: hsl(157 46% 28%); background: hsl(157 48% 74% / 0.4); }
+.air-badge.aq-moderate { color: hsl(37 71% 32%); background: hsl(44 88% 67% / 0.5); }
+.air-badge.aq-sensitive { color: hsl(21 71% 34%); background: hsl(25 85% 67% / 0.5); }
+.air-badge.aq-unhealthy { color: hsl(9 69% 36%); background: hsl(10 77% 67% / 0.5); }
+.air-badge.aq-very-unhealthy { color: hsl(272 55% 38%); background: hsl(272 60% 80% / 0.45); }
+.air-badge.aq-hazardous { color: hsl(0 45% 30%); background: hsl(0 30% 70% / 0.5); }
+.air-context-line { max-width: 520px; margin: 5px 0 0; color: var(--ink); font-size: 12.5px; line-height: 1.55; }
+.air-scape-row-placeholder { display: none; }
+
+@media (min-width: 900px) {
+  .pair-card { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
+  .pair-card > section + section {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    border-left: 1px solid rgba(202, 220, 227, 0.7);
+    padding-left: 26px;
+  }
+  .detail-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+}
+
+/* --- UV outlook + AQI scale details ----------------------------------- */
+.uv-day-name { color: var(--ink); font-size: 12px; font-weight: 700; }
+.uv-day-score { margin-top: 6px; font-family: var(--serif); font-size: 29px; font-weight: 600; line-height: 1; color: var(--ink); }
+.uv-day-score.uv-low { color: hsl(157 46% 28%); }
+.uv-day-score.uv-moderate { color: hsl(37 71% 32%); }
+.uv-day-score.uv-high { color: hsl(21 71% 34%); }
+.uv-day-score.uv-very-high { color: hsl(9 69% 36%); }
+.uv-day-score.uv-extreme { color: hsl(324 52% 36%); }
+
+.air-scale-row { margin-top: 18px; }
+.air-scale { position: relative; display: flex; height: 6px; border-radius: 999px; }
+.air-scale-segment { height: 100%; }
+.air-scale-good { width: 33.33%; border-radius: 999px 0 0 999px; background: #3FB98A; }
+.air-scale-moderate { width: 33.34%; background: #E8B93F; }
+.air-scale-sensitive { width: 33.33%; border-radius: 0 999px 999px 0; background: #E8763F; }
+.air-marker { position: absolute; top: 50%; width: 13px; height: 13px; transform: translate(-50%, -50%); }
+.air-marker i {
+  position: absolute;
+  inset: 2px;
+  display: block;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--muted);
+}
+.air-marker-current i { inset: 1px; border-width: 3px; }
+.air-marker i.aq-good { background: #3FB98A; }
+.air-marker i.aq-moderate { background: #E8B93F; }
+.air-marker i.aq-sensitive { background: #E8763F; }
+.air-marker i.aq-unhealthy { background: var(--chip-red); }
+.air-marker i.aq-very-unhealthy { background: var(--chip-purple); }
+.air-marker i.aq-hazardous { background: var(--chip-maroon); }
+.air-marker-who i { background: #E8B93F; }
+.air-marker-city i { background: #E8763F; }
+.air-marker-current { transition: left 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.air-scale-axis { display: flex; justify-content: space-between; margin-top: 7px; color: var(--muted); font-family: var(--mono); font-size: 9px; }
+.air-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 18px; }
+.air-stat { min-width: 0; padding: 2px 16px; border-left: 1px solid rgba(202, 220, 227, 0.7); }
+.air-stat:first-child { border-left: 0; padding-left: 0; }
+.air-stat-label { display: block; color: var(--ink); font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.05em; }
+.air-stat strong { display: block; margin-top: 6px; font-family: var(--serif); font-size: 24px; line-height: 1; }
+.air-stat em { margin-left: 4px; color: var(--muted); font-family: var(--mono); font-size: 9px; font-style: normal; }
+.air-stat small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+
+
+/* ====================================================== P3 — brand + bar
+   The original TopBar and LocationSearch (index.css .topbar … .icon-button),
+   with this app's 44px minimum target size kept on the three controls. */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: clamp(35px, 6vw, 72px);
+}
+
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--ink); }
+.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; flex: none; }
+.brand-mark img { width: 100%; height: 100%; display: block; }
+
+.brand-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+h1.brand-name { font-size: 28px; }
+
+.brand-note {
+  margin: 2px 0 0 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.locale-select-wrap { position: relative; display: inline-flex; }
+
+.locale-select {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgba(242, 250, 252, 0.36);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.locale-select:focus-visible { outline: 2px solid rgba(34, 108, 155, 0.8); outline-offset: 2px; }
+
+.unit-switch {
+  display: flex;
+  padding: 4px;
+  background: rgba(242, 250, 252, 0.7);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.unit-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.unit-button:hover { color: var(--ink); background: var(--well); }
+.unit-button.active { color: #43310A; background: var(--sun); font-weight: 500; }
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(242, 250, 252, 0.72);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-button:hover { color: var(--accent); background: var(--card); }
+.icon-button .icon { width: 17px; height: 17px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Search: the original field with the magnifier inside it. */
+.location-search { position: relative; flex: 1 1 100%; min-width: 0; max-width: 560px; }
+
+.location-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--card);
+}
+
+.location-search-field:focus-within { outline: 2px solid rgba(34, 108, 155, 0.8); outline-offset: 2px; }
+.location-search-field .icon { width: 16px; height: 16px; flex: none; }
+
+.location-search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+
+.location-search-field input::placeholder { color: var(--muted); font-weight: 500; }
+
+/* neutralise the nine-section field chrome, now that the wrapper owns it */
+.search input { min-height: 0; border: 0; padding: 0; background: transparent; }
+
+.local-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 15px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid rgba(202, 220, 227, 0.6);
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgba(242, 250, 252, 0.5);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+/* The original's button is inline-flex and never shrinks; the search is the
+   flexible child. Without this the button loses 5px at 768 and its label
+   wraps to two lines. */
+.hero-actions .local-button { margin-top: 0; flex: 0 0 auto; }
+
+.local-button .icon { width: 16px; height: 16px; }
+.local-button:hover { background: rgba(242, 250, 252, 0.6); }
+.local-button:disabled { opacity: 0.6; cursor: progress; }
+
 @media (max-width: 800px) {
   .topbar { margin-top: 19px; padding-top: 0; }
 
@@ -1092,6 +1900,9 @@ li.risk p:first-child { margin-top: 0; }
   .hero-temp { font-size: clamp(108px, 31vw, 170px); }
 
   .content-grid { margin-top: 53px; }
+
+  .micro-intro { flex-wrap: wrap; }
+  .micro-rows { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {
@@ -1110,11 +1921,9 @@ li.risk p:first-child { margin-top: 0; }
   }
 
   .brand { flex: 1 1 auto; }
-  .tagline { display: none; }
+  .brand-note { display: none; }
 
-  .controls { flex: 1 1 100%; justify-content: space-between; }
 
-  .seg button { min-height: 44px; min-width: 44px; }
 
   .place-name { font-size: clamp(36px, 12vw, 52px); }
   .hero-temp { font-size: clamp(84px, 26vw, 118px); }
@@ -1128,8 +1937,27 @@ li.risk p:first-child { margin-top: 0; }
      Promo cards retain their original padding at every width. */
   .card:not(.promo-card) { padding: 16px 15px 18px; }
 
-  .rain-row li { grid-template-columns: 4.5rem 1fr auto; gap: 8px; }
   .day { grid-template-columns: 1.1rem minmax(4rem, 0.8fr) minmax(0, 1fr) auto; gap: 3px 8px; }
+
+  /* Original mobile UV/outlook rules (index.css 507-515). */
+  .uv-timeline { gap: 4px; margin-top: 14px; padding: 0 2px; }
+  .uv-timeline-col { max-width: 28px; gap: 6px; }
+  .uv-timeline-bar-wrap { height: 38px; }
+  .uv-timeline-bar { width: 7px; }
+  .uv-days { gap: 9px; }
+  .uv-day { padding: 13px 13px 14px; }
+  .uv-panel { padding: 16px 15px; }
+  .uv-hero, .air-hero { flex-direction: column; gap: 12px; }
+  .uv-peak-inline { width: 100%; margin-left: 0; padding: 14px 0 0; border-left: 0; border-top: 1px solid rgba(202, 220, 227, 0.8); text-align: left; }
+  .day-row { grid-template-columns: minmax(64px, 1fr) 36px minmax(68px, 1fr) 55px; gap: 5px; }
+  .forecast-panel { padding-left: 12px; padding-right: 12px; }
+  .details-panel { padding: 16px; }
+  .air-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  .air-stat:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .micro-panel { padding: 0 15px 15px; }
+  .micro-intro { display: block; padding: 15px 0; }
+  .micro-intro strong { display: block; margin-top: 6px; }
+  .micro-intro p { margin-top: 0; }
 
   .site-footer { flex-direction: column; align-items: flex-start; margin-top: 40px; }
 }

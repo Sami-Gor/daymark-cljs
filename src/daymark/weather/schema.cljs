@@ -191,16 +191,28 @@
            :nitrogen-dioxide (:nitrogen_dioxide current)})))))
 
 (defn decode-regional
-  "Attach a regional temperature when the model returned one."
-  [payload model primary-temperature]
+  "Attach the regional model's comparison values.
+
+   The request already asks for `temperature_2m,precipitation`; the response
+   also carries the model grid cell's own latitude/longitude, which is what the
+   original uses to state how far that grid sits from the requested cell."
+  [payload model cell-latitude cell-longitude primary-temperature primary-precipitation]
   (let [data (->clj payload)]
     (when (and model (m/validate regional-response data))
-      (let [temperature (:temperature_2m (:current data))]
+      (let [temperature (:temperature_2m (:current data))
+            precipitation (:precipitation (:current data))]
         (when (finite? temperature)
           {:id (:id model)
            :api (:api model)
            :label-key (:label-key model)
            :temperature temperature
+           :precipitation precipitation
+           :primary-temperature primary-temperature
+           :primary-precipitation primary-precipitation
+           :model-latitude (:latitude data)
+           :model-longitude (:longitude data)
+           :cell-latitude cell-latitude
+           :cell-longitude cell-longitude
            :delta (when (finite? primary-temperature)
                     (- temperature primary-temperature))})))))
 
@@ -362,7 +374,10 @@
                                              :air (decode-air air-body)
                                              :regional (decode-regional region-body
                                                                         (:model region)
-                                                                        (:temperature (:current decoded))))))))))))
+                                                                        (:latitude region)
+                                                                        (:longitude region)
+                                                                        (:temperature (:current decoded))
+                                                                        (:precipitation (:current decoded))))))))))))
           ))
       (.catch error-result)))
 

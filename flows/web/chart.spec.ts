@@ -154,11 +154,11 @@ function assertWellFormedPath(d: string | null, label: string) {
 }
 
 function trendCard(page: Page) {
-  return page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Next hours' }) });
+  return page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Temperature' }) });
 }
 
 function dotPositions(page: Page) {
-  return page.locator('.trend-dot').evaluateAll((nodes) =>
+  return page.locator('.temp-dot').evaluateAll((nodes) =>
     nodes.map((node) => {
       const style = (node as HTMLElement).style;
       return {
@@ -173,12 +173,12 @@ test.describe('hourly trend chart', () => {
   test('plots every finite hour of a valid series', async ({ page }) => {
     const errors = await openWith(page, forecastWith([8.2, 8.4, 8.6, 8.8, 9]));
 
-    await expect(page.getByRole('heading', { name: 'Next hours' })).toBeVisible();
-    await expect(page.locator('.trend-dot')).toHaveCount(5);
-    await expect(page.locator('.trend-value')).toHaveCount(5);
-    await expect(trendCard(page).locator('.hour-labels li')).toHaveCount(5);
+    await expect(page.getByRole('heading', { name: 'Temperature' })).toBeVisible();
+    await expect(page.locator('.temp-dot')).toHaveCount(5);
+    await expect(page.locator('.temp-value')).toHaveCount(await page.locator('.temp-dot').count());
+    await expect(trendCard(page).locator('.temp-time')).toHaveCount(5);
 
-    const line = page.locator('path.trend-line');
+    const line = page.locator('path.temp-line');
     await expect(line).toHaveCount(1);
     const d = await line.getAttribute('d');
     expect(d).toBeTruthy();
@@ -194,10 +194,10 @@ test.describe('hourly trend chart', () => {
 
     // The area path closes both ends on the baseline; every command must be
     // structurally valid (a stray coordinate silently drops the fill).
-    const area = await page.locator('path.trend-area').getAttribute('d');
-    assertWellFormedPath(area, 'trend-area');
+    const area = await page.locator('path.temp-area').getAttribute('d');
+    assertWellFormedPath(area, 'temp-area');
     expect(area?.trim().endsWith('Z')).toBe(true);
-    assertWellFormedPath(d, 'trend-line');
+    assertWellFormedPath(d, 'temp-line');
     // 5 line points + 2 baseline corners (parsePairs returns one entry per
     // coordinate pair), plus the closing Z.
     expect(parsePairs(area).numbers).toHaveLength(7);
@@ -212,10 +212,10 @@ test.describe('hourly trend chart', () => {
   test('skips missing hours instead of plotting them on the floor', async ({ page }) => {
     const errors = await openWith(page, forecastWith([8.2, null, 8.6, null, 9]));
 
-    await expect(page.locator('.trend-dot')).toHaveCount(3);
-    await expect(page.locator('.trend-value')).toHaveCount(3);
+    await expect(page.locator('.temp-dot')).toHaveCount(3);
+    await expect(page.locator('.temp-value')).toHaveCount(await page.locator('.temp-dot').count());
 
-    const d = await page.locator('path.trend-line').getAttribute('d');
+    const d = await page.locator('path.temp-line').getAttribute('d');
     expect(d).toBeTruthy();
     expect(d).not.toMatch(/NaN|undefined|Infinity/);
     const { commands } = parsePairs(d);
@@ -232,12 +232,12 @@ test.describe('hourly trend chart', () => {
     // Nothing is drawn on the baseline (the floor of the chart).
     expect(dots.some((dot) => dot.top >= 99)).toBe(false);
 
-    const values = await page.locator('.trend-value').allTextContents();
+    const values = await page.locator('.temp-value').allTextContents();
     expect(values).toEqual(['8°', '9°', '9°']);
 
-    assertWellFormedPath(d, 'trend-line (sparse)');
-    const area = await page.locator('path.trend-area').getAttribute('d');
-    assertWellFormedPath(area, 'trend-area (sparse)');
+    assertWellFormedPath(d, 'temp-line (sparse)');
+    const area = await page.locator('path.temp-area').getAttribute('d');
+    assertWellFormedPath(area, 'temp-area (sparse)');
     expect(parsePairs(area).numbers).toHaveLength(5);
     expect(errors).toEqual([]);
   });
@@ -245,13 +245,13 @@ test.describe('hourly trend chart', () => {
   test('renders no chart at all when every hour is missing', async ({ page }) => {
     const errors = await openWith(page, forecastWith([null, null, null, null, null]));
 
-    await expect(page.getByRole('heading', { name: 'Next hours' })).toBeVisible();
-    await expect(page.locator('.trend-dot')).toHaveCount(0);
-    await expect(page.locator('.trend-value')).toHaveCount(0);
-    await expect(page.locator('path.trend-line')).toHaveCount(0);
-    await expect(page.locator('path.trend-area')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Temperature' })).toBeVisible();
+    await expect(page.locator('.temp-dot')).toHaveCount(0);
+    await expect(page.locator('.temp-value')).toHaveCount(0);
+    await expect(page.locator('path.temp-line')).toHaveCount(0);
+    await expect(page.locator('path.temp-area')).toHaveCount(0);
     await expect(page.locator('.chart-wrap')).toHaveCount(0);
-    const lineWithPath = await page.locator('path.trend-line[d]').count();
+    const lineWithPath = await page.locator('path.temp-line[d]').count();
     expect(lineWithPath).toBe(0);
 
     // The rest of the page is untouched.
@@ -264,10 +264,10 @@ test.describe('hourly trend chart', () => {
   test('draws a dot but no area for a single finite hour', async ({ page }) => {
     const errors = await openWith(page, forecastWith([8.2, null, null, null, null]));
 
-    await expect(page.locator('.trend-dot')).toHaveCount(1);
-    await expect(page.locator('.trend-value')).toHaveCount(1);
-    await expect(page.locator('path.trend-area')).toHaveCount(0);
-    const d = await page.locator('path.trend-line').getAttribute('d');
+    await expect(page.locator('.temp-dot')).toHaveCount(1);
+    await expect(page.locator('.temp-value')).toHaveCount(await page.locator('.temp-dot').count());
+    await expect(page.locator('path.temp-area')).toHaveCount(0);
+    const d = await page.locator('path.temp-line').getAttribute('d');
     expect(d).toBeTruthy();
     expect(d?.trim().startsWith('M')).toBe(true);
     expect(parsePairs(d).commands.filter((command) => command === 'L')).toHaveLength(0);
@@ -279,7 +279,7 @@ test.describe('hourly trend chart', () => {
 
     await expect(page.getByText('Overcast').first()).toBeVisible();
     await expect(page.locator('.hero-temp')).toBeVisible();
-    await expect(page.locator('.trend-dot')).toHaveCount(0);
+    await expect(page.locator('.temp-dot')).toHaveCount(0);
     await expect(page.locator('.chart-wrap')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -288,7 +288,7 @@ test.describe('hourly trend chart', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openWith(page, forecastWith([8.2, 8.4, 8.6, 8.8, 9]));
 
-    const line = page.locator('path.trend-line');
+    const line = page.locator('path.temp-line');
     await expect(line).toHaveCount(1);
 
     const measure = () =>

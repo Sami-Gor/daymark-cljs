@@ -196,7 +196,7 @@
           (range)
           (take 3 (:daily bundle)))))
 
-(defn- uv-tier [value]
+(defn uv-tier [value]
   (cond
     (not (finite? value)) {:level :unavailable :label-key :uv.unavailable :guide-key :uv.guide.unavailable}
     (< value 3) {:level :low :label-key :uv.low :guide-key :uv.guide.low}
@@ -234,9 +234,31 @@
           :else {:status :unavailable})))))
 
 (defn uv-report [bundle]
-  (let [hours (vec (take 5 (upcoming-hours bundle)))
-        days (take 3 (:daily bundle))]
+  (let [raw (vec (take 6 (upcoming-hours bundle)))
+        leads? (= (hour-key (:time (first raw))) (hour-key (current-time bundle)))
+        hours (vec (take 5 (if leads? (rest raw) raw)))
+        days (take 3 (:daily bundle))
+        today (date-key (current-time bundle))
+        day (first (:daily bundle))
+        hour-of (fn [iso] (when (and (string? iso) (>= (count iso) 13))
+                            (js/parseInt (subs iso 11 13) 10)))
+        start-hour (hour-of (:sunrise day))
+        end-hour (hour-of (:sunset day))
+        today-rows (filter #(= today (date-key (:time %))) (:hourly bundle))
+        strip (if (and start-hour end-hour)
+                (filter (fn [row]
+                          (let [h (hour-of (:time row))]
+                            (and h (>= h start-hour) (<= h end-hour))))
+                        today-rows)
+                (filter #(pos? (or (:uv-index %) 0)) today-rows))
+        peak-row (->> (:hourly bundle)
+                      (filter #(and (= today (date-key (:time %))) (finite? (:uv-index %))))
+                      (sort-by :uv-index >)
+                      first)]
     (assoc (uv-tier (:uv-index (:current bundle)))
+           :peak (:uv-max (first days))
+           :peak-time (:time peak-row)
+           :strip (vec strip)
            :current (:uv-index (:current bundle))
            :hours hours
            :days (mapv (fn [index day]
@@ -426,11 +448,34 @@
                                 {:value (display-temp (:temp-min today) unit)})))]
     rows))
 
+(defn- distance-km
+  "Great-circle distance between the requested cell and the model's own grid
+  cell, matching the original's `distanceKm` helper."
+  [lat1 lon1 lat2 lon2]
+  (let [rad (fn [deg] (/ (* js/Math.PI deg) 180))
+        d-lat (rad (- lat2 lat1))
+        d-lon (rad (- lon2 lon1))
+        a (+ (js/Math.pow (js/Math.sin (/ d-lat 2)) 2)
+             (* (js/Math.cos (rad lat1)) (js/Math.cos (rad lat2))
+                (js/Math.pow (js/Math.sin (/ d-lon 2)) 2)))]
+    (* 2 6371 (js/Math.asin (js/Math.sqrt a)))))
+
 (defn regional-comparison [bundle unit]
   (when-let [regional (:regional bundle)]
     (let [primary (:temperature (:current bundle))
           other (:temperature regional)
-          delta (when (and (finite? primary) (finite? other)) (- other primary))]
+          delta (when (and (finite? primary) (finite? other)) (- other primary))
+          rain-primary (:precipitation (:current bundle))
+          rain-model (:precipitation regional)
+          rain-delta (when (and (finite? rain-primary) (finite? rain-model))
+                       (- rain-model rain-primary))
+          distance (when (and (finite? (:cell-latitude regional))
+                              (finite? (:cell-longitude regional))
+                              (finite? (:model-latitude regional))
+                              (finite? (:model-longitude regional)))
+                     (.toFixed (distance-km (:cell-latitude regional) (:cell-longitude regional)
+                                            (:model-latitude regional) (:model-longitude regional))
+                               1))]
       (assoc regional
              :primary primary
              :delta delta
@@ -438,4 +483,6 @@
              :relation (cond
                          (not (and (finite? delta) (>= (js/Math.abs delta) 0.5))) :same
                          (pos? delta) :warmer
-                         :else :cooler)))))
+                         :else :cooler)
+             :rainfall {:primary rain-primary :model rain-model :delta rain-delta}
+             :grid-distance distance))))
