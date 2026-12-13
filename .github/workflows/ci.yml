@@ -19,6 +19,19 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
+      - name: Resolve Clojure dependencies
+        run: |
+          # Maven Central rate-limits parallel GitHub runners. A 429 is reported
+          # as a missing artifact and remembered in .lastUpdated, so clear that and retry.
+          for attempt in 1 2 3 4 5; do
+            if clojure -Sthreads 2 -P; then
+              exit 0
+            fi
+            echo "Dependency download failed (attempt ${attempt}); retrying"
+            find "${HOME}/.m2/repository" -name '*.lastUpdated' -delete
+            sleep $((attempt * 10))
+          done
+          exit 1
       - name: Check version alignment
         run: bb check:version
       - run: npx playwright install --with-deps chromium
@@ -62,6 +75,19 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - run: npm ci
+      - name: Resolve Clojure dependencies
+        run: |
+          # Maven Central rate-limits parallel GitHub runners. A 429 is reported
+          # as a missing artifact and remembered in .lastUpdated, so clear that and retry.
+          for attempt in 1 2 3 4 5; do
+            if clojure -Sthreads 2 -P; then
+              exit 0
+            fi
+            echo "Dependency download failed (attempt ${attempt}); retrying"
+            find "${HOME}/.m2/repository" -name '*.lastUpdated' -delete
+            sleep $((attempt * 10))
+          done
+          exit 1
       - name: Check version alignment
         run: bb check:version
       - name: Copy the web shell and render privacy pages
