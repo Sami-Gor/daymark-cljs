@@ -101,6 +101,41 @@
       (let [once (cell lat lon)]
         (is (= once (cell (:latitude once) (:longitude once))))))))
 
+(deftest float-rounding-keeps-minimum-area
+  (testing "seed 1797203412846 stays coarse, on the grid, and idempotent"
+    ;; Original failure and the shrunk input. Both snapped to a cell whose
+    ;; exact step round-tripped one ulp under 3 km². The six-decimal cell
+    ;; is unchanged; only the area floor is restored.
+    (doseq [[lat lon expected]
+            [[74.7942616584769 -1.4895944477899548e-9
+              {:latitude 74.8 :longitude 0}]
+             [71.03125 1
+              {:latitude 71.025 :longitude 1.013207}]
+             [76.65 1
+              {:latitude 76.65 :longitude 1.00745}]
+             [-76.65 -1
+              {:latitude -76.65 :longitude -1.00745}]]]
+      (let [rounded (cell lat lon)]
+        (is (= expected rounded) (pr-str [lat lon]))
+        (is (>= (grid/approximate-cell-area-km2 (:latitude rounded))
+                grid/min-cell-area-km2)
+            (pr-str rounded))
+        (is (>= (grid/longitude-grid-degrees (:latitude rounded))
+                grid/grid-degrees))
+        (is (= rounded (cell (:latitude rounded) (:longitude rounded))))
+        (is (true? (js/Object.is (:longitude rounded) (:longitude expected)))))))
+  (testing "a latitude between cells can sit two ulps under 3 km²"
+    ;; One nudge still reports 2.9999999999999996 here. The correction has
+    ;; to keep going until the same area product clears the floor.
+    (doseq [lat [-89.93916 89.93916]]
+      (is (>= (grid/approximate-cell-area-km2 lat) grid/min-cell-area-km2) lat)
+      (is (>= (grid/longitude-grid-degrees lat) grid/grid-degrees) lat)))
+  (testing "every latitude cell on the 0.025° grain represents at least 3 km²"
+    (doseq [i (range -3599 3600)]
+      (let [lat (js/parseFloat (.toFixed (* i grid/grid-degrees) 6))]
+        (is (>= (grid/approximate-cell-area-km2 lat) grid/min-cell-area-km2)
+            lat)))))
+
 (deftest rejected-coordinates
   (testing "non-finite and out-of-range positions are not rounded into a request"
     (doseq [lat [js/NaN js/Infinity (- js/Infinity) 90.0001 -90.0001]]
