@@ -3,9 +3,11 @@
    built from `daymark.privacy.grid/round-to-grid` output. Raw coordinates are
    not written into URLs or returned to the app."
   (:require [clojure.string :as str]
+            [cljs.spec.alpha :as s]
             [daymark.privacy.grid :as grid]
             [daymark.weather.regional :as regional]
-            [malli.core :as m]))
+            [malli.core :as m]
+            [malli.transform :as mt]))
 
 (def ^:private forecast-base "https://api.open-meteo.com/v1/forecast")
 (def ^:private air-base "https://air-quality-api.open-meteo.com/v1/air-quality")
@@ -24,6 +26,9 @@
 (def ^:private maybe-strings [:vector [:maybe :string]])
 
 (def forecast-response
+  "Open-Meteo forecast body. The map is open so a new field is not a hard
+   failure; `strip-response` still removes every key this schema does not name.
+   Echoed coordinates are not part of the schema and are discarded."
   [:map {:closed false}
    [:timezone {:optional true} [:maybe :string]]
    [:timezone_abbreviation {:optional true} [:maybe :string]]
@@ -70,6 +75,7 @@
       [:wind_gusts_10m_max {:optional true} maybe-numbers]]]]])
 
 (def air-response
+  "Current air-quality reading. Unexpected fields are stripped before use."
   [:map {:closed false}
    [:current {:optional true}
     [:maybe
@@ -81,6 +87,7 @@
       [:nitrogen_dioxide {:optional true} [:maybe finite-number]]]]]])
 
 (def geocoding-response
+  "Place search results. Each hit's coordinates are grid-rounded by `decode-places`."
   [:map {:closed false}
    [:results {:optional true}
     [:maybe
@@ -93,7 +100,12 @@
        [:admin1 {:optional true} [:maybe :string]]]]]]])
 
 (def regional-response
+  "Regional-model comparison. `:latitude` and `:longitude` are the model cell
+   Open-Meteo echoes, which `decode-regional` reports separately from the
+   rounded cell the app requested."
   [:map {:closed false}
+   [:latitude {:optional true} [:maybe finite-number]]
+   [:longitude {:optional true} [:maybe finite-number]]
    [:current {:optional true}
     [:maybe
      [:map {:closed false}
@@ -108,6 +120,37 @@
   (if (object? payload)
     (js->clj payload :keywordize-keys true)
     payload))
+
+(def ^:private strip-extra
+  "Strip every key a schema does not name, including on open maps.
+   The default transformer skips `{:closed false}` maps; the boundary uses
+   open maps so a new Open-Meteo field is not a hard failure, and still
+   removes it before the app sees the body."
+  (mt/strip-extra-keys-transformer {:accept (constantly true)}))
+
+(defn strip-response
+  "Remove keys `schema` does not name.
+
+   Forecast, air, geocoding, and regional maps stay open so an unfamiliar
+   Open-Meteo field is not rejected outright. The boundary still drops those
+   fields before validation, so they cannot ride into the app. Returns the
+   stripped Clojure value. A payload that is not a map is returned unchanged
+   and then fails validation."
+  [schema payload]
+  (m/decode schema (->clj payload) strip-extra))
+
+(defn- validated
+  "Stripped payload when it matches `schema`, otherwise nil.
+
+   A transformer exception is treated as a malformed body so callers can
+   return a typed failure instead of throwing."
+  [schema payload]
+  (try
+    (let [data (strip-response schema payload)]
+      (when (m/validate schema data)
+        data))
+    (catch :default _
+      nil)))
 
 (defn- at [values index]
   (when (and (vector? values) (< index (count values)))
@@ -147,12 +190,15 @@
        (filterv :date)))
 
 (defn decode-forecast
-  "Validate a forecast body. Echoed coordinates are discarded."
+  "Validate a forecast body and project it into the app's shape.
+
+   Echoed coordinates and any other key the schema does not name are removed.
+   `:latitude` and `:longitude` on the result are the rounded cell the caller
+   already computed. A body that fails `forecast-response` returns
+   `{:error :malformed :message ...}` and nothing else."
   [payload latitude longitude]
-  (let [data (->clj payload)]
-    (if-not (m/validate forecast-response data)
-      (malformed)
-      (let [current (:current data)]
+  (if-let [data (validated forecast-response payload)]
+    (let [current (:current data)]
         {:latitude latitude
          :longitude longitude
          :timezone (:timezone data)
@@ -172,23 +218,28 @@
                    :precipitation (:precipitation current)
                    :cloud-cover (:cloud_cover current)}
          :hourly (project-hourly (or (:hourly data) {:time []}))
-         :daily (project-daily (or (:daily data) {:time []}))}))))
+         :daily (project-daily (or (:daily data) {:time []}))})
+    (malformed)))
 
 (defn decode-weather
   "Previous name for `decode-forecast`."
   [payload latitude longitude]
   (decode-forecast payload latitude longitude))
 
-(defn decode-air [payload]
-  (let [data (->clj payload)]
-    (when (m/validate air-response data)
-      (let [current (:current data)]
-        (when current
-          {:us-aqi (:us_aqi current)
-           :pm25 (:pm2_5 current)
-           :pm10 (:pm10 current)
-           :ozone (:ozone current)
-           :nitrogen-dioxide (:nitrogen_dioxide current)})))))
+(defn decode-air
+  "Air-quality reading, or nil when the body is missing or malformed.
+
+   Unexpected fields are stripped. Air quality is optional, so a bad body is
+   nil rather than a typed error."
+  [payload]
+  (when-let [data (validated air-response payload)]
+    (let [current (:current data)]
+      (when current
+        {:us-aqi (:us_aqi current)
+         :pm25 (:pm2_5 current)
+         :pm10 (:pm10 current)
+         :ozone (:ozone current)
+         :nitrogen-dioxide (:nitrogen_dioxide current)}))))
 
 (defn decode-regional
   "Attach the regional model's comparison values.
@@ -197,8 +248,7 @@
    also carries the model grid cell's own latitude/longitude, which is what the
    original uses to state how far that grid sits from the requested cell."
   [payload model cell-latitude cell-longitude primary-temperature primary-precipitation]
-  (let [data (->clj payload)]
-    (when (and model (m/validate regional-response data))
+  (when-let [data (when model (validated regional-response payload))]
       (let [temperature (:temperature_2m (:current data))
             precipitation (:precipitation (:current data))]
         (when (finite? temperature)
@@ -214,7 +264,7 @@
            :cell-latitude cell-latitude
            :cell-longitude cell-longitude
            :delta (when (finite? primary-temperature)
-                    (- temperature primary-temperature))})))))
+                    (- temperature primary-temperature))}))))
 
 (defn round-places
   "Geocoding hits become grid cells before they can be stored or forecast."
@@ -231,11 +281,15 @@
                   (catch :default _ nil))))
         results))
 
-(defn decode-places [payload]
-  (let [data (->clj payload)]
-    (if-not (m/validate geocoding-response data)
-      (malformed)
-      {:results (round-places (or (:results data) []))})))
+(defn decode-places
+  "Geocoding hits snapped to the privacy grid.
+
+   Unexpected fields are stripped. A body that fails `geocoding-response`
+   returns `{:error :malformed :message ...}`."
+  [payload]
+  (if-let [data (validated geocoding-response payload)]
+    {:results (round-places (or (:results data) []))}
+    (malformed)))
 
 (defn- url [base params]
   (let [query (js/URLSearchParams.)]
@@ -262,6 +316,7 @@
                 :timezone "auto"})}))
 
 (defn air-quality-request
+  "Air-quality URL for a raw fix. Only the rounded cell is present."
   [lat lon]
   (let [{:keys [latitude longitude]} (cell-of lat lon)]
     {:latitude latitude
@@ -396,3 +451,25 @@
                        result
                        (decode-places (:ok result)))))
             (.catch error-result))))))
+
+(s/def ::typed-failure
+  (s/and map?
+         #(keyword? (:error %))
+         #(string? (:message %))
+         #(not-any? #{:lat :lon :latitude :longitude} (keys %))))
+
+(s/fdef strip-response
+  :args (s/cat :schema any? :payload any?)
+  :ret any?)
+
+(s/fdef decode-forecast
+  :args (s/cat :payload any? :latitude number? :longitude number?)
+  :ret (s/or :forecast map? :failure ::typed-failure))
+
+(s/fdef decode-places
+  :args (s/cat :payload any?)
+  :ret (s/or :places map? :failure ::typed-failure))
+
+(s/fdef decode-air
+  :args (s/cat :payload any?)
+  :ret (s/nilable map?))

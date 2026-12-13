@@ -9,6 +9,10 @@
            (shell "mkdir -p dist/public")
            (shell "cp -R assets/public/. dist/public/"))}
 
+  render:privacy
+  {:doc "Render localized privacy pages into dist/public/privacy"
+   :task (shell "bb scripts/render_privacy.bb dist/public")}
+
   sync:version
   {:doc "Write version.edn into package.json, Gradle, the service worker, and shadow-cljs"
    :task (shell "bb scripts/sync-version.bb")}
@@ -36,18 +40,19 @@
            (shell "node target/node-test.js"))}
 
   test:e2e:pwa
-  {:doc "Playwright tests for the production PWA"
+  {:doc "ClojureScript Playwright tests for the production PWA"
    :depends [build:web]
-   :task (shell "npx playwright test")}
+   :task (shell "bb scripts/run_e2e.bb")}
 
   build:web
   {:doc "Produce production PWA bundle with strict security headers"
-   :depends [check:privacy sync-static]
+   :depends [check:privacy sync-static render:privacy]
    :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
            (shell {:extra-env {"DAYMARK_VERSION" version}} "npx shadow-cljs release app"))}
 
   dev
   {:doc "Start the shadow-cljs development server"
+   :depends [sync-static render:privacy]
    :task (let [version (:version-name (edn/read-string (slurp "version.edn")))]
            (shell {:extra-env {"DAYMARK_VERSION" version}} "npx shadow-cljs watch app"))}
 

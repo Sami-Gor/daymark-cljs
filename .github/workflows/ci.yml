@@ -62,8 +62,10 @@ jobs:
       - run: npm ci
       - name: Check version alignment
         run: bb check:version
-      - name: Copy the web shell for Capacitor
-        run: bb sync-static
+      - name: Copy the web shell and render privacy pages
+        run: |
+          bb sync-static
+          bb render:privacy
       - run: npx cap sync android
       - name: Merged manifest and Kotlin compile
         working-directory: android
