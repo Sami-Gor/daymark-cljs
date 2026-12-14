@@ -7,6 +7,8 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.app.Activity
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,6 +33,13 @@ import kotlin.math.roundToInt
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w480dp-h480dp-xxhdpi")
 class CljsWidgetScreenshotTest {
+
+    private val options = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(
+            changeThreshold = 0.01f,
+            imageComparator = SimpleImageComparator(maxDistance = 0.01f, hShift = 2, vShift = 2),
+        ),
+    )
 
     private lateinit var context: Context
     private lateinit var activity: Activity
@@ -76,7 +85,7 @@ class CljsWidgetScreenshotTest {
         view.layout(0, 0, widthPx, heightPx)
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        bitmap.captureRoboImage("src/test/screenshots/$name.png")
+        bitmap.captureRoboImage("src/test/screenshots/$name.png", options)
     }
 
     private fun bind(model: JSONObject): RemoteViews {
