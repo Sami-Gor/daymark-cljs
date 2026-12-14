@@ -14,7 +14,6 @@ import android.widget.RemoteViews
 import io.github.sami_gor.daymark.BuildConfig
 import io.github.sami_gor.daymark.MainActivity
 import io.github.sami_gor.daymark.R
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**

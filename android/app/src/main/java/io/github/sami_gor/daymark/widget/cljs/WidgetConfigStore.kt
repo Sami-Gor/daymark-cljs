@@ -59,11 +59,8 @@ object WidgetConfigStore {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun getStats(context: Context, appWidgetId: Int): List<WidgetStats.Stat> {
-        val key = KEY_PREFIX + appWidgetId
-        if (!prefs(context).contains(key)) return WidgetStats.defaults
-        return WidgetStats.parse(prefs(context).getString(key, ""))
-    }
+    fun getStats(context: Context, appWidgetId: Int): List<WidgetStats.Stat> =
+        getSerialized(context, appWidgetId)?.let { WidgetStats.parse(it) } ?: WidgetStats.defaults
 
     /** Raw serialized selection, or null when the instance has never been configured. */
     fun getSerialized(context: Context, appWidgetId: Int): String? =

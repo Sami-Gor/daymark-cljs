@@ -1,2 +1,4 @@
 android/**/res/** linguist-vendored=true
 assets/public/fonts/** linguist-vendored=true
+android/app/src/debug/** linguist-vendored=true
+scripts/*.bb linguist-language=Clojure
