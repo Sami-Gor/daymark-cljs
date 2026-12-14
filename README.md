@@ -103,7 +103,7 @@ The design is editorial rather than dashboard-like — a serif-led hero with a p
 - **No analytics or third-party trackers.** Open-Meteo is the only data origin, and the CSP pins `connect-src` to its three hosts with `default-src 'none'`.
 - **Speech stays on the device.** Microphone audio is captured only during an Ask Daymark session and recognised in-process; the buffer is zeroed afterwards and the transcript is never written to disk. The transcript is matched against local intent phrases and is never sent to a network service. That is a source-and-test statement, not a packet capture of the shipped build.
 - **Android backup is off by declaration** — `android:allowBackup="false"`, with `backup_rules.xml` and `data_extraction_rules.xml` excluding app data from cloud backup and device-to-device transfer.
-- **Public privacy policy** — English, French, and Spanish copy lives in `src/daymark/privacy/policy.cljc` and is rendered to `/privacy/en.html`, `/privacy/fr.html`, and `/privacy/es.html` during `bb build:web`. The footer links to the version matching the interface language. The Play Console data-safety statement is reconciled in [docs/play-data-safety.md](docs/play-data-safety.md).
+- **Public privacy policy** — English, French, and Spanish copy lives in `src/daymark/privacy/policy.cljc` and is rendered during `bb build:web` to `/privacy/en.html`, `/privacy/fr.html`, and `/privacy/es.html`, plus static aliases at `/privacy`, `/fr/privacy`, and `/es/privacy` (rendered as directory indexes and clean-URL `.html` files, so the exact legacy paths return the policy directly). The footer links to the version matching the interface language. The canonical Play Console privacy policy URL is `https://daymark-weather.pages.dev/privacy/en` (served directly, without the `.html` 308 redirect); the legacy `/privacy`, `/fr/privacy`, and `/es/privacy` URLs are preserved as static aliases. The Play Console data-safety statement is reconciled in [docs/play-data-safety.md](docs/play-data-safety.md).
 - Fonts are self-hosted; no CDN font requests.
 
 ## Weather data source
@@ -280,7 +280,7 @@ scripts/               Babashka and shell build/verification scripts
 - [ADR-001: ClojureScript + Maestro rewrite foundation](docs/ADR-001-cljs-maestro-rewrite.md) — the decisions and non-negotiable invariants behind this tree
 - [Play data safety](docs/play-data-safety.md) — the Play Console statement, reconciled against this codebase
 - [Size comparison](docs/size-comparison.md) — measured web-shell sizes, with the still-open original baseline called out rather than estimated
-- Privacy policy in the app: `/privacy/en.html`, `/privacy/fr.html`, `/privacy/es.html`
+- Privacy policy in the app: `/privacy/en.html`, `/privacy/fr.html`, `/privacy/es.html`; static web aliases: `/privacy`, `/fr/privacy`, `/es/privacy`; canonical Play Console URL: `https://daymark-weather.pages.dev/privacy/en`
 - The previous tree and its release record: [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark)
 
 ## Releases & what's next
