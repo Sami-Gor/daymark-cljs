@@ -1,7 +1,6 @@
 (ns daymark.ui.views
   (:require [clojure.string :as str]
             [daymark.i18n.core :as i18n]
-            [daymark.ui.events :as events]
             [daymark.ui.icons :as icons]
             [daymark.ui.components.voice-bar :as voice-bar]
             [daymark.version :as version]
@@ -73,7 +72,7 @@
      {:type "button"
       :aria-label (text locale :topbar.useLocation)
       :title (text locale :topbar.useLocation)
-      :on-click events/request-device-position!}
+      :on-click #(rf/dispatch [:geo/request])}
      [icons/locate-fixed]]]])
 
 (defn- search-panel [locale search]
@@ -96,22 +95,27 @@
           (:name place)
           (when (:country place)
             [:span.muted (str " · " (:country place))])]])])
-   (when (and (>= (count (str/trim (or (:query search) ""))) 2)
+   (when (:error search)
+     [:p.muted.search-error {:role "alert"}
+      (text locale (keyword (str "error." (name (:error search)))))])
+   (when (and (not (:error search))
+              (>= (count (str/trim (or (:query search) ""))) 2)
               (empty? (:results search)))
      [:p.muted {:role "status"} (text locale :search.empty)])])
 
 (defn- location-control [locale geo]
   [:<>
    [:button.local-button {:type "button"
-                          :on-click events/request-device-position!
+                          :on-click #(rf/dispatch [:geo/request])
                           :disabled (= geo :requesting)}
     [icons/locate-fixed]
     (text locale :search.use-location)]
-   (when (#{:requesting :denied :unavailable} geo)
+   (when (#{:requesting :denied :unavailable :timeout} geo)
      [:p.geo-status {:role "status"}
       (case geo
         :requesting (text locale :search.locating)
         :denied (text locale :search.denied)
+        :timeout (text locale :error.timeout)
         :unavailable (text locale :search.unavailable))])])
 
 (defn- hero [locale unit forecast]

@@ -113,8 +113,7 @@
       [:precipitation {:optional true} [:maybe finite-number]]]]]])
 
 (defn- malformed []
-  {:error :malformed
-   :message "Weather service sent data in an unexpected shape."})
+  {:error :malformed})
 
 (defn- ->clj [payload]
   (if (object? payload)
@@ -128,6 +127,17 @@
    removes it before the app sees the body."
   (mt/strip-extra-keys-transformer {:accept (constantly true)}))
 
+(defn- compile-boundary
+  "Compile a schema's decoder and validator once, at load time."
+  [schema]
+  {:decode (m/decoder schema strip-extra)
+   :validate (m/validator schema)})
+
+(def ^:private forecast-boundary (compile-boundary forecast-response))
+(def ^:private air-boundary (compile-boundary air-response))
+(def ^:private geocoding-boundary (compile-boundary geocoding-response))
+(def ^:private regional-boundary (compile-boundary regional-response))
+
 (defn strip-response
   "Remove keys `schema` does not name.
 
@@ -140,14 +150,14 @@
   (m/decode schema (->clj payload) strip-extra))
 
 (defn- validated
-  "Stripped payload when it matches `schema`, otherwise nil.
+  "Stripped payload when it matches a compiled boundary, otherwise nil.
 
    A transformer exception is treated as a malformed body so callers can
    return a typed failure instead of throwing."
-  [schema payload]
+  [boundary payload]
   (try
-    (let [data (strip-response schema payload)]
-      (when (m/validate schema data)
+    (let [data ((:decode boundary) (->clj payload))]
+      (when ((:validate boundary) data)
         data))
     (catch :default _
       nil)))
@@ -195,9 +205,9 @@
    Echoed coordinates and any other key the schema does not name are removed.
    `:latitude` and `:longitude` on the result are the rounded cell the caller
    already computed. A body that fails `forecast-response` returns
-   `{:error :malformed :message ...}` and nothing else."
+   `{:error :malformed}` and nothing else."
   [payload latitude longitude]
-  (if-let [data (validated forecast-response payload)]
+  (if-let [data (validated forecast-boundary payload)]
     (let [current (:current data)]
         {:latitude latitude
          :longitude longitude
@@ -221,18 +231,13 @@
          :daily (project-daily (or (:daily data) {:time []}))})
     (malformed)))
 
-(defn decode-weather
-  "Previous name for `decode-forecast`."
-  [payload latitude longitude]
-  (decode-forecast payload latitude longitude))
-
 (defn decode-air
   "Air-quality reading, or nil when the body is missing or malformed.
 
    Unexpected fields are stripped. Air quality is optional, so a bad body is
    nil rather than a typed error."
   [payload]
-  (when-let [data (validated air-response payload)]
+  (when-let [data (validated air-boundary payload)]
     (let [current (:current data)]
       (when current
         {:us-aqi (:us_aqi current)
@@ -248,7 +253,7 @@
    also carries the model grid cell's own latitude/longitude, which is what the
    original uses to state how far that grid sits from the requested cell."
   [payload model cell-latitude cell-longitude primary-temperature primary-precipitation]
-  (when-let [data (when model (validated regional-response payload))]
+  (when-let [data (when model (validated regional-boundary payload))]
       (let [temperature (:temperature_2m (:current data))
             precipitation (:precipitation (:current data))]
         (when (finite? temperature)
@@ -285,9 +290,9 @@
   "Geocoding hits snapped to the privacy grid.
 
    Unexpected fields are stripped. A body that fails `geocoding-response`
-   returns `{:error :malformed :message ...}`."
+   returns `{:error :malformed}`."
   [payload]
-  (if-let [data (validated geocoding-response payload)]
+  (if-let [data (validated geocoding-boundary payload)]
     {:results (round-places (or (:results data) []))}
     (malformed)))
 
@@ -354,46 +359,55 @@
               :language language
               :format "json"})})
 
-(defn- fetch-init []
+(defn- fetch-init
+  "Request init plus any timeout timer the caller must clear.
+
+   `AbortSignal.timeout` is not present on older Android WebViews, so fall
+   back to an explicit `AbortController` for those engines."
+  []
   (if (and (exists? js/AbortSignal) (.-timeout js/AbortSignal))
-    #js {:signal (.timeout js/AbortSignal fetch-timeout-ms)}
-    #js {}))
+    {:init #js {:signal (.timeout js/AbortSignal fetch-timeout-ms)}
+     :timer nil}
+    (if (exists? js/AbortController)
+      (let [controller (js/AbortController.)
+            timer (js/setTimeout (fn [] (.abort controller)) fetch-timeout-ms)]
+        {:init #js {:signal (.-signal controller)}
+         :timer timer})
+      {:init #js {}
+       :timer nil})))
 
 (defn- error-result [err]
-  (cond
-    (instance? js/RangeError err)
-    {:error :invalid-coordinates
-     :message (.-message err)}
+  (let [name (when err (.-name err))]
+    (cond
+      (instance? js/RangeError err)
+      {:error :invalid-coordinates}
 
-    (or (= (.-name err) "AbortError")
-        (= (.-name err) "TimeoutError"))
-    {:error :timeout
-     :message "The weather service took too long to respond."}
+      (or (= name "AbortError")
+          (= name "TimeoutError"))
+      {:error :timeout}
 
-    :else
-    {:error :network
-     :message "We couldn't reach the weather service."}))
+      :else
+      {:error :network})))
 
 (defn- read-json [resp]
   (if-not (.-ok resp)
     {:error :http
-     :status (.-status resp)
-     :message "Weather data isn't available right now. Try again shortly."}
+     :status (.-status resp)}
     (-> (.text resp)
         (.then (fn [text]
                  (if (> (count text) max-response-chars)
-                   {:error :malformed
-                    :message "Weather service sent a response we could not read."}
+                   {:error :malformed}
                    (try
                      {:ok (js/JSON.parse text)}
                      (catch :default _
-                       {:error :malformed
-                        :message "Weather service sent a response we could not read."}))))))))
+                       {:error :malformed}))))))))
 
 (defn- fetch-json [url]
-  (-> (js/fetch url (fetch-init))
-      (.then read-json)
-      (.catch error-result)))
+  (let [{:keys [init timer]} (fetch-init)]
+    (-> (js/fetch url init)
+        (.then read-json)
+        (.catch error-result)
+        (.finally (fn [] (when timer (js/clearTimeout timer)))))))
 
 (defn- optional-json [url]
   (-> (fetch-json url)
@@ -436,8 +450,6 @@
           ))
       (.catch error-result)))
 
-(def fetch-weather load-forecast)
-
 (defn search-places
   "Search Open-Meteo and return places already snapped to the privacy grid."
   [query language]
@@ -455,7 +467,6 @@
 (s/def ::typed-failure
   (s/and map?
          #(keyword? (:error %))
-         #(string? (:message %))
          #(not-any? #{:lat :lon :latitude :longitude} (keys %))))
 
 (s/fdef strip-response
