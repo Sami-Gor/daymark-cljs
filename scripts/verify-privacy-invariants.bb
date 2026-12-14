@@ -165,6 +165,11 @@
    "fr" "Confidentialité"
    "es" "Privacidad"})
 
+(def privacy-aliases
+  {"en" ["privacy/index.html" "privacy.html"]
+   "fr" ["fr/privacy/index.html" "fr/privacy.html"]
+   "es" ["es/privacy/index.html" "es/privacy.html"]})
+
 (defn- check-rendered-privacy [path locale]
   (check-csp path)
   (when (fs/exists? path)
@@ -184,6 +189,20 @@
                 (str/includes? html-lower "javascript:"))
         (fail! (str "SECURITY VIOLATION: " path " contains an inline script or handler"))))))
 
+(defn- check-rendered-privacy-alias [dir locale]
+  (let [canonical (str dir "/privacy/" locale ".html")
+        aliases (map #(str dir "/" %) (get privacy-aliases locale))]
+    (when-not (fs/exists? canonical)
+      (fail! (str "PRIVACY VIOLATION: " canonical " is missing")))
+    (doseq [alias aliases]
+      (if-not (fs/exists? alias)
+        (fail! (str "PRIVACY VIOLATION: " alias " is missing"))
+        (do
+          (when (and (fs/exists? canonical)
+                     (not= (slurp canonical) (slurp alias)))
+            (fail! (str "PRIVACY VIOLATION: " alias " does not match canonical " canonical)))
+          (check-rendered-privacy alias locale))))))
+
 (let [dir (str (fs/create-temp-dir {:prefix "daymark-privacy-"}))]
   (try
     (let [{:keys [exit err]} (shell {:continue true :out :string :err :string}
@@ -191,7 +210,8 @@
       (if-not (zero? exit)
         (fail! (str "PRIVACY VIOLATION: privacy renderer failed: " err))
         (doseq [locale ["en" "fr" "es"]]
-          (check-rendered-privacy (str dir "/privacy/" locale ".html") locale))))
+          (check-rendered-privacy (str dir "/privacy/" locale ".html") locale)
+          (check-rendered-privacy-alias dir locale))))
     (finally
       (fs/delete-tree dir))))
 

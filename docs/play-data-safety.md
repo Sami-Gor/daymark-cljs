@@ -1,6 +1,6 @@
 # Play Console Data Safety
 
-Answers below match the Daymark 3.0.0 codebase. They are the form responses for Google Play Console's Data Safety section. The public policy pages are `privacy/en.html`, `privacy/fr.html`, and `privacy/es.html`, rendered from `src/daymark/privacy/policy.cljc` into `dist/public/privacy/` by `bb build:web`.
+Answers below match the Daymark 3.0.0 codebase. They are the form responses for Google Play Console's Data Safety section. The public policy pages are `privacy/en.html`, `privacy/fr.html`, and `privacy/es.html`, plus the static aliases `privacy/index.html`, `fr/privacy/index.html`, and `es/privacy/index.html` (and clean-URL `privacy.html`, `fr/privacy.html`, `es/privacy.html`), rendered from `src/daymark/privacy/policy.cljc` into `dist/public/` by `bb build:web`. The canonical Play Console privacy policy URL is `https://daymark-weather.pages.dev/privacy/en` (served directly, without the `.html` 308 redirect); `/privacy`, `/fr/privacy`, and `/es/privacy` are preserved as static aliases.
 
 ## Data collection and sharing
 
