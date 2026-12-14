@@ -151,5 +151,180 @@
     (is (= 12 (get parsed :capacity)))
     (is (false? (get parsed :compact)))))
 
+(deftest capacity-tier-boundaries
+  (testing "the compact tier ends at 220 dp on either axis"
+    (is (= 2 (widget/capacity 219 219)))
+    (is (= 6 (widget/capacity 220 219)))
+    (is (= 6 (widget/capacity 219 220))))
+  (testing "the medium tier ends at 340 dp wide and 300 dp tall"
+    (is (= 6 (widget/capacity 339 500)))
+    (is (= 6 (widget/capacity 368 299)))
+    (is (= 8 (widget/capacity 368 300)))
+    (is (= 8 (widget/capacity 340 379)))
+    (is (= 12 (widget/capacity 340 380)))
+    (is (= 12 (widget/capacity 340 500))))
+  (testing "degenerate sizes fall through to the largest tier"
+    (is (= 12 (widget/capacity 0 0)))
+    (is (= 12 (widget/capacity nil nil)))
+    (is (= 12 (widget/capacity -10 -10)))
+    (is (= 6 (widget/capacity 0 200)))))
+
+(deftest narrow-and-footer-thresholds
+  (testing "299 dp wide is narrow and hides the footer and updated status"
+    (let [m (render {:width 299 :height 400})]
+      (is (= 6 (:capacity m)))
+      (is (true? (:narrow m)))
+      (is (false? (:compact m)))
+      (is (= 14 (:paddingDp m)))
+      (is (= 38 (:tempSizeSp m)))
+      (is (false? (get-in m [:footer :visible])))
+      (is (false? (get-in m [:status :visible])))))
+  (testing "300 dp wide is no longer narrow"
+    (let [m (render {:width 300 :height 300})]
+      (is (= 6 (:capacity m)))
+      (is (false? (:narrow m)))
+      (is (true? (get-in m [:footer :visible])))
+      (is (true? (get-in m [:status :visible])))))
+  (testing "299 dp tall hides hourly and the footer but keeps status"
+    (let [m (render {:width 368 :height 299})]
+      (is (= 6 (:capacity m)))
+      (is (false? (get-in m [:hourly :visible])))
+      (is (false? (get-in m [:footer :visible])))
+      (is (true? (get-in m [:status :visible])))))
+  (testing "stale status stays visible on a narrow widget"
+    (let [m (widget/render-model {:weather (assoc snapshot :fetchedAt (- now (* 4 60 60 1000)))
+                           :options {:width 299 :height 400}
+                           :stats nil
+                           :now now})]
+      (is (= "widget_status_stale" (get-in m [:status :key])))
+      (is (true? (get-in m [:status :visible]))))))
+
+(deftest hourly-thresholds
+  (testing "hourly appears exactly at 300 dp tall"
+    (let [m (render {:width 368 :height 300})]
+      (is (= 8 (:capacity m)))
+      (is (true? (get-in m [:hourly :visible])))
+      (is (= {:time "14:00" :temp "10°" :rain "0%"}
+             (first (get-in m [:hourly :slots]))))
+      (is (= "widget_next_hours" (get-in m [:hourly :captionKey])))))
+  (testing "a zero height is treated as unbounded, not short"
+    (let [m (render {:width 400 :height 0})]
+      (is (= 12 (:capacity m)))
+      (is (true? (get-in m [:hourly :visible])))
+      (is (true? (get-in m [:footer :visible])))))
+  (testing "stats rows fill two per row up to the capacity"
+    (let [m (render {:width 368 :height 300})]
+      (is (= [true true true false false false] (mapv :visible (:rows m))))
+      (is (= 6 (count (filter :visible (:stats m))))))))
+
+(deftest freshness-boundaries-around-three-hours
+  (let [threshold (* 3 60 60 1000)
+        at (fn [age]
+             (widget/render-model {:weather (assoc snapshot :fetchedAt (- now age))
+                            :options {:width 368 :height 194}
+                            :stats nil
+                            :now now}))]
+    (testing "just under and exactly at three hours are still fresh"
+      (is (= "widget_status_updated" (get-in (at (dec threshold)) [:status :key])))
+      (is (= "widget_status_updated" (get-in (at threshold) [:status :key]))))
+    (testing "one millisecond past three hours is stale and visible"
+      (let [m (at (inc threshold))]
+        (is (= "widget_status_stale" (get-in m [:status :key])))
+        (is (true? (get-in m [:status :visible])))))
+    (testing "a future fetch time is fresh, not stale"
+      (is (= "widget_status_updated" (get-in (at -60000) [:status :key])))))
+  (testing "zero, negative, and absent fetch times are missing"
+    (doseq [fetched [0 -1 nil]]
+      (let [m (widget/render-model {:weather (assoc snapshot :fetchedAt fetched)
+                             :options {:width 368 :height 194}
+                             :stats nil
+                             :now now})]
+        (is (= "widget_status_missing" (get-in m [:status :key])) (str "fetchedAt " fetched))
+        (is (nil? (get-in m [:status :arg])))
+        (is (true? (get-in m [:status :visible])))))))
+
+(defn- rendered [input-json]
+  (js->clj (js/JSON.parse (widget/render input-json)) :keywordize-keys true))
+
+(deftest malformed-json-variants-fall-back-to-the-missing-model
+  (testing "unparseable input"
+    (doseq [input ["{not json" "" nil]]
+      (let [m (rendered input)]
+        (is (= "widget_status_missing" (get-in m [:status :key])) (str "input " (pr-str input)))
+        (is (= 12 (:capacity m)))
+        (is (false? (:compact m)))
+        (is (true? (get-in m [:place :isDefault])))
+        (is (false? (get-in m [:current :visible]))))))
+  (testing "valid JSON that is not the expected object"
+    (doseq [input ["42" "[]" "\"text\"" "null"]]
+      (let [m (rendered input)]
+        (is (= "widget_status_missing" (get-in m [:status :key])) (str "input " input))
+        (is (= 12 (:capacity m)))
+        (is (false? (get-in m [:current :visible]))))))
+  (testing "an object without a weather key keeps the requested layout"
+    (let [m (rendered (js/JSON.stringify
+                       (clj->js {:now now
+                                 :options {:width 176 :height 124}
+                                 :stats "temperature"})))]
+      (is (= "widget_status_missing" (get-in m [:status :key])))
+      (is (= 2 (:capacity m)))
+      (is (true? (:compact m)))
+      (is (true? (get-in m [:status :visible])))))
+  (testing "a non-map weather value still reports missing"
+    (let [m (rendered "{\"weather\": 7}")]
+      (is (= "widget_status_missing" (get-in m [:status :key])))
+      (is (= "" (get-in m [:place :text])))
+      (is (= "—" (get-in m [:temp :text])))
+      (is (= "Weather unavailable" (get-in m [:condition :text]))))))
+
+(deftest temperature-unit-edge-cases
+  (testing "nil, NaN, and infinities render an em dash"
+    (is (= "—" (widget/temperature nil "celsius")))
+    (is (= "—" (widget/temperature js/NaN "celsius")))
+    (is (= "—" (widget/temperature js/Infinity "fahrenheit")))
+    (is (= "—" (widget/temperature js/-Infinity "celsius"))))
+  (testing "celsius rounding, negatives, and half values"
+    (is (= "0°" (widget/temperature -0.4 "celsius")))
+    (is (= "-9°" (widget/temperature -9.5 "celsius")))
+    (is (= "-40°" (widget/temperature -40 "celsius")))
+    (is (= "10°" (widget/temperature 9.5 "celsius"))))
+  (testing "fahrenheit conversion at fixed points"
+    (is (= "32°" (widget/temperature 0 "fahrenheit")))
+    (is (= "212°" (widget/temperature 100 "fahrenheit")))
+    (is (= "-40°" (widget/temperature -40 "fahrenheit")))
+    (is (= "34°" (widget/temperature 1 "fahrenheit"))))
+  (testing "an unknown or absent unit is treated as celsius"
+    (is (= "-9°" (widget/temperature -9.5 "kelvin")))
+    (is (= "-9°" (widget/temperature -9.5 nil)))))
+
+(deftest formatting-non-finite-and-negative-values
+  (is (= "—" (widget/percent js/NaN)))
+  (is (= "-5%" (widget/percent -5.4)))
+  (is (= "—" (widget/wind nil 180 "celsius")))
+  (is (= "12 km/h" (widget/wind 11.9 nil "celsius")))
+  (is (= "7 mph" (widget/wind 11.9 nil "fahrenheit")))
+  (is (= "5 km/h N" (widget/wind 5 359 "celsius")))
+  (is (= "5 km/h NE" (widget/wind 5 22.5 "celsius")))
+  (is (= "5 km/h W" (widget/wind 5 -90 "celsius")))
+  (is (= "—" (widget/rainfall js/NaN)))
+  (is (= "-0.4 mm" (widget/rainfall -0.4)))
+  (is (= "—" (widget/uv nil)))
+  (is (= "—" (widget/visibility js/Infinity)))
+  (is (= "0.0 km" (widget/visibility 0)))
+  (is (= "10.0 km" (widget/visibility 9.99)))
+  (is (= "10 km" (widget/visibility 10)))
+  (is (= "—" (widget/pressure nil)))
+  (is (= "1020 hPa" (widget/pressure 1019.5)))
+  (is (= "—" (widget/aqi nil "Good")))
+  (is (= "51 Moderate" (widget/aqi 51 nil)))
+  (is (= "45 Good" (widget/aqi 45 "   ")))
+  (is (= "—" (widget/sun nil nil)))
+  (is (= "07:57 / —" (widget/sun "2026-12-13T07:57" nil)))
+  (is (= "— / 15:51" (widget/sun nil "2026-12-13T15:51")))
+  (is (= "—" (widget/sun "nope" "nope")))
+  (is (= "Clear" (widget/condition-text nil 0)))
+  (is (= "Weather" (widget/condition-text nil 1234)))
+  (is (= "Overcast" (widget/condition-text "  Overcast  " 0))))
+
 (deftest version-comes-from-the-shared-version
   (is (= "3.0.0" widget/version)))
