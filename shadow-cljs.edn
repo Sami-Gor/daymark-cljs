@@ -39,17 +39,5 @@
      :language-out :es5
      :output-feature-set :es5
      :pretty-print false
-     :closure-defines {goog.DEBUG false}}}}
-
-  ;; Measurement build only: the same module without the ES5 downlevel pass, to
-  ;; compare Rhino's ES6 mode against the transpiled output. Not shipped.
-  :widget-es6
-  {:target :node-library
-   :output-to "dist/widget/daymark-widget-es6.js"
-   :exports {:render daymark.widget.core/render
-             :version daymark.widget.core/version}
-   :release
-   {:compiler-options
-    {:optimizations :advanced
-     :pretty-print false
-     :closure-defines {goog.DEBUG false}}}}}}
+     :closure-defines {goog.DEBUG false
+                       daymark.version/version #shadow/env ["DAYMARK_VERSION" "3.0.0"]}}}}}}

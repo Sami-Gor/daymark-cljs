@@ -85,12 +85,12 @@
 
 (deftest stale-and-missing
   (testing "stale is always visible, even compact and narrow"
-    (let [stale (assoc snapshot :fetchedAt (- now (* 3 60 60 1000)))
+    (let [stale (assoc snapshot :fetchedAt (- now (* 4 60 60 1000)))
           m (widget/render-model {:weather stale
                                   :options {:width 176 :height 124}
                                   :stats nil :now now})]
       (is (= "widget_status_stale" (get-in m [:status :key])))
-      (is (= "11:12" (get-in m [:status :arg])))
+      (is (= "10:12" (get-in m [:status :arg])))
       (is (true? (get-in m [:status :visible])))))
   (testing "missing snapshot"
     (let [m (widget/render-model {:weather nil
@@ -143,3 +143,13 @@
     (is (= 2 (get parsed :capacity)))
     (is (= "10°" (get-in parsed [:temp :text])))
     (is (= "widget_status_updated" (get-in parsed [:status :key])))))
+
+(deftest corrupt-input-falls-back-to-the-missing-model
+  (let [out (widget/render "{not json")
+        parsed (js->clj (js/JSON.parse out) :keywordize-keys true)]
+    (is (= "widget_status_missing" (get-in parsed [:status :key])))
+    (is (= 12 (get parsed :capacity)))
+    (is (false? (get parsed :compact)))))
+
+(deftest version-comes-from-the-shared-version
+  (is (= "3.0.0" widget/version)))

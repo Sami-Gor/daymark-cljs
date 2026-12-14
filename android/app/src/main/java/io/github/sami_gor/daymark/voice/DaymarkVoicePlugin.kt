@@ -61,6 +61,10 @@ class DaymarkVoicePlugin : Plugin() {
     private var packListener: AssetPackStateUpdateListener? = null
     private var track: AudioTrack? = null
     private var recorder: AudioRecord? = null
+    // Guards the Kokoro JNI lifecycle: init, synth and release must never overlap.
+    private val nativeLock = Any()
+    // Guards the shared AudioTrack so Stop can tear it down while the worker waits.
+    private val playbackLock = Any()
     @Volatile private var stopped = false
     @Volatile private var cancelled = false
 
@@ -136,6 +140,8 @@ class DaymarkVoicePlugin : Plugin() {
             return
         }
         val locale = call.getString("locale") ?: "en"
+        // Cleared here, not in stopAudio, so a Stop pressed earlier cannot silence this take.
+        stopped = false
         onWorker(call) {
             synthesize(text, locale)
             JSObject()
@@ -154,14 +160,20 @@ class DaymarkVoicePlugin : Plugin() {
         val model = File(dir, "model_quantized.onnx")
         if (!model.isFile || !File(dir, VOICE).isFile) notInstalled()
         check(KokoroLocalTtsEngine.ensureLoaded()) { "On-device Kokoro library is not available" }
-        KokoroLocalTtsEngine.nativeInit(model.absolutePath, dir.absolutePath, VOICE)?.let { error(it) }
-        val pcm = KokoroLocalTtsEngine.nativeSynth(text, locale, VOICE)
-            ?: error("On-device synthesis produced no audio")
-        play(pcm)
+        // Init and synth share one block so Stop cannot release the engine mid-synthesis.
+        val pcm = synchronized(nativeLock) {
+            KokoroLocalTtsEngine.nativeInit(model.absolutePath, dir.absolutePath, VOICE)?.let { error(it) }
+            KokoroLocalTtsEngine.nativeSynth(text, locale, VOICE)
+                ?: error("On-device synthesis produced no audio")
+        }
+        if (!stopped) play(pcm)
     }
 
+    /**
+     * Plays [pcm] on a fresh static AudioTrack and does not return until the buffer
+     * has been consumed or Stop was pressed, so the call resolves when speech ends.
+     */
     private fun play(pcm: FloatArray) {
-        stopAudio()
         val audio = AudioTrack.Builder()
             .setAudioAttributes(speechAttributes)
             .setAudioFormat(speechFormat)
@@ -173,28 +185,82 @@ class DaymarkVoicePlugin : Plugin() {
             )
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
-        track = audio
+        // Take over the shared track and drop any stale one without touching `stopped`.
+        synchronized(playbackLock) {
+            val stale = track
+            track = audio
+            releaseTrack(stale)
+        }
+        var playing = false
         try {
             audio.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
-            if (!stopped) audio.play()
+            synchronized(playbackLock) {
+                if (!stopped && track === audio) {
+                    audio.play()
+                    playing = true
+                }
+            }
+            while (playing && !stopped) {
+                val head = runCatching { audio.playbackHeadPosition }.getOrDefault(pcm.size)
+                if (head >= pcm.size) break
+                Thread.sleep(PLAYBACK_POLL_MS)
+            }
         } catch (_: IllegalStateException) {
             // Stopped from the UI while the buffer was being written.
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } finally {
+            synchronized(playbackLock) {
+                if (track === audio) track = null
+            }
+            releaseTrack(audio)
         }
+    }
+
+    /** Releases [audio] without touching `stopped`; tolerates an already-released track. */
+    private fun releaseTrack(audio: AudioTrack?) {
+        if (audio == null) return
+        runCatching {
+            audio.pause()
+            audio.flush()
+            audio.stop()
+        }
+        runCatching { audio.release() }
     }
 
     private fun stopAudio() {
         stopped = true
-        track?.let { audio ->
-            runCatching {
-                audio.pause()
-                audio.flush()
-                audio.stop()
-            }
-            audio.release()
+        synchronized(playbackLock) {
+            val audio = track
+            track = null
+            releaseTrack(audio)
         }
-        track = null
-        if (KokoroLocalTtsEngine.libraryLoaded) KokoroLocalTtsEngine.nativeRelease()
-        stopped = false
+        synchronized(nativeLock) {
+            if (KokoroLocalTtsEngine.libraryLoaded) KokoroLocalTtsEngine.nativeRelease()
+        }
+    }
+
+    override fun handleOnDestroy() {
+        packListener?.let { listener ->
+            runCatching { packs.unregisterListener(listener) }
+            packListener = null
+        }
+        stopped = true
+        synchronized(playbackLock) {
+            val audio = track
+            track = null
+            releaseTrack(audio)
+        }
+        recorder?.let { input ->
+            runCatching { input.stop() }
+            runCatching { input.release() }
+            recorder = null
+        }
+        synchronized(nativeLock) {
+            if (KokoroLocalTtsEngine.libraryLoaded) runCatching { KokoroLocalTtsEngine.nativeRelease() }
+        }
+        worker.shutdownNow()
+        super.handleOnDestroy()
     }
 
     // Ask Daymark ---------------------------------------------------------
@@ -246,10 +312,10 @@ class DaymarkVoicePlugin : Plugin() {
         cancelled = false
         recorder = input
         val take = ShortArray(RECORD_RATE * MAX_SECONDS)
+        val chunk = ShortArray(min)
         var filled = 0
         try {
             input.startRecording()
-            val chunk = ShortArray(min)
             while (!cancelled && filled < take.size) {
                 val read = input.read(chunk, 0, chunk.size)
                 if (read <= 0) break
@@ -262,6 +328,7 @@ class DaymarkVoicePlugin : Plugin() {
         } finally {
             runCatching { input.stop() }
             input.release()
+            chunk.fill(0)
             take.fill(0)
             recorder = null
         }
@@ -297,9 +364,9 @@ class DaymarkVoicePlugin : Plugin() {
         val ctor = runCatching { recognizerClass.getConstructor(AssetManager::class.java, config.javaClass) }
             .getOrElse { recognizerClass.getConstructor(config.javaClass) }
         val recognizer = if (ctor.parameterCount == 2) ctor.newInstance(null, config) else ctor.newInstance(config)
+        val wave = FloatArray(pcm.size) { pcm[it] / 32768.0f }
         try {
             val stream = recognizerClass.getMethod("createStream").invoke(recognizer)
-            val wave = FloatArray(pcm.size) { pcm[it] / 32768.0f }
             stream.javaClass
                 .getMethod("acceptWaveform", FloatArray::class.java, Int::class.javaPrimitiveType)
                 .invoke(stream, wave, RECORD_RATE)
@@ -307,6 +374,7 @@ class DaymarkVoicePlugin : Plugin() {
             val result = recognizerClass.getMethod("getResult", stream.javaClass).invoke(recognizer, stream)
             return result.javaClass.getMethod("getText").invoke(result) as? String
         } finally {
+            wave.fill(0f)
             runCatching { recognizerClass.getMethod("release").invoke(recognizer) }
         }
     }
@@ -327,18 +395,20 @@ class DaymarkVoicePlugin : Plugin() {
             call.reject("Widget snapshots cannot include coordinates")
             return
         }
-        context.getSharedPreferences(DaymarkWidgetProvider.PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .apply { data.keys().forEach { putString(it, data.optString(it, "")) } }
-            .apply()
+        val editor = context.getSharedPreferences(DaymarkWidgetProvider.PREFS, Context.MODE_PRIVATE).edit()
+        editor.clear()
+        data.keys().forEach { editor.putString(it, data.optString(it, "")) }
+        editor.apply()
         val ids = AppWidgetManager.getInstance(context)
             .getAppWidgetIds(ComponentName(context, DaymarkWidgetProvider::class.java))
-        context.sendBroadcast(
-            Intent(context, DaymarkWidgetProvider::class.java).apply {
-                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-            },
-        )
+        if (ids.isNotEmpty()) {
+            context.sendBroadcast(
+                Intent(context, DaymarkWidgetProvider::class.java).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                },
+            )
+        }
         call.resolve()
     }
 
@@ -348,7 +418,7 @@ class DaymarkVoicePlugin : Plugin() {
     private fun onWorker(call: PluginCall, block: () -> JSObject) {
         worker.execute {
             val outcome = runCatching(block)
-            activity.runOnUiThread { outcome.fold({ call.resolve(it) }, { call.reject(it.message) }) }
+            activity?.runOnUiThread { outcome.fold({ call.resolve(it) }, { call.reject(it.message) }) }
         }
     }
 
@@ -367,6 +437,7 @@ class DaymarkVoicePlugin : Plugin() {
         private const val SPEAK_RATE = 24000
         private const val RECORD_RATE = 16000
         private const val MAX_SECONDS = 8
+        private const val PLAYBACK_POLL_MS = 20L
         private val TERMINAL = setOf(
             AssetPackStatus.COMPLETED,
             AssetPackStatus.FAILED,

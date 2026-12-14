@@ -37,8 +37,7 @@
 (defn- typed-failure? [result]
   (and (map? result)
        (= :malformed (:error result))
-       (string? (:message result))
-       (= #{:error :message} (set (keys result)))))
+       (= #{:error} (set (keys result)))))
 
 (defn- known-forecast-keys []
   #{:timezone :timezone_abbreviation :utc_offset_seconds :current :hourly :daily})

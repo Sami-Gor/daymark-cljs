@@ -8,6 +8,7 @@
 (defn fail! [msg] (swap! errors conj msg))
 
 (def storage-file "src/daymark/privacy/storage.cljs")
+(def network-file "src/daymark/weather/schema.cljs")
 (def open-meteo-connect
   #{"https://api.open-meteo.com"
     "https://air-quality-api.open-meteo.com"
@@ -114,7 +115,8 @@
 (defn- scan-file [file]
   (let [path (str file)
         content (slurp path)
-        storage? (str/ends-with? path storage-file)]
+        storage? (str/ends-with? path storage-file)
+        network? (str/ends-with? path network-file)]
     (doseq [banned (concat speech-tokens tracker-tokens)]
       (when (str/includes? content banned)
         (fail! (str "INVARIANT VIOLATION in " path ": forbidden token '" banned "'"))))
@@ -122,8 +124,12 @@
       (fail! (str "INVARIANT VIOLATION in " path ": cookies are forbidden")))
     (when (and (not storage?)
                (or (str/includes? content "localStorage")
-                   (str/includes? content "sessionStorage")))
-      (fail! (str "INVARIANT VIOLATION in " path ": browser storage is only allowed in " storage-file)))))
+                   (str/includes? content "sessionStorage")
+                   (str/includes? content "indexedDB")))
+      (fail! (str "INVARIANT VIOLATION in " path ": browser storage is only allowed in " storage-file)))
+    (when (and (not network?)
+               (some #(str/includes? content %) ["js/fetch" "XMLHttpRequest" "WebSocket"]))
+      (fail! (str "INVARIANT VIOLATION in " path ": network access is only allowed in " network-file)))))
 
 ;; 1. Source manifest, then any merged release manifest that a local or CI build produced.
 (let [manifest "android/app/src/main/AndroidManifest.xml"]

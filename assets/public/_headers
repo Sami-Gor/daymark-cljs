@@ -3,4 +3,4 @@
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), interest-cohort=()
+  Permissions-Policy: camera=(), microphone=(), payment=(), usb=()

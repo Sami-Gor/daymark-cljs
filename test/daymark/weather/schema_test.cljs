@@ -40,8 +40,7 @@
 
 (deftest decode-forecast-rejects-an-empty-body
   (is (= :malformed (:error (weather/decode-forecast {} 0 0))))
-  (is (= "Weather service sent data in an unexpected shape."
-         (:message (weather/decode-forecast {} 0 0)))))
+  (is (= #{:error} (set (keys (weather/decode-forecast {} 0 0))))))
 
 (deftest requests-use-the-grid-cell-only
   (testing "forecast"

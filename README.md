@@ -101,7 +101,7 @@ The design is editorial rather than dashboard-like — a serif-led hero with a p
 - **Approximate location only on Android.** The manifest declares `ACCESS_COARSE_LOCATION` and removes `ACCESS_FINE_LOCATION` with a manifest merge rule, so a merged dependency cannot reintroduce a precise fix.
 - **No user history is persisted.** Browser storage is `daymark.locale` (`en`, `fr`, `es`) and `daymark.unit` (`c`, `f`) and nothing else. This client does not keep a list of places, a location history, a search history or transcripts.
 - **No analytics or third-party trackers.** Open-Meteo is the only data origin, and the CSP pins `connect-src` to its three hosts with `default-src 'none'`.
-- **Speech stays on the device.** Microphone audio is captured only during an Ask Daymark session and recognised in-process; the buffer is zeroed afterwards and the transcript is never written to disk. The one speech-derived network request is the place name in a spoken question, sent as text to Open-Meteo geocoding — the same route as typed search. That is a source-and-test statement, not a packet capture of the shipped build.
+- **Speech stays on the device.** Microphone audio is captured only during an Ask Daymark session and recognised in-process; the buffer is zeroed afterwards and the transcript is never written to disk. The transcript is matched against local intent phrases and is never sent to a network service. That is a source-and-test statement, not a packet capture of the shipped build.
 - **Android backup is off by declaration** — `android:allowBackup="false"`, with `backup_rules.xml` and `data_extraction_rules.xml` excluding app data from cloud backup and device-to-device transfer.
 - **Public privacy policy** — English, French, and Spanish copy lives in `src/daymark/privacy/policy.cljc` and is rendered to `/privacy/en.html`, `/privacy/fr.html`, and `/privacy/es.html` during `bb build:web`. The footer links to the version matching the interface language. The Play Console data-safety statement is reconciled in [docs/play-data-safety.md](docs/play-data-safety.md).
 - Fonts are self-hosted; no CDN font requests.
@@ -110,7 +110,7 @@ The design is editorial rather than dashboard-like — a serif-led hero with a p
 
 Live forecasts, air-quality data and place-search suggestions come from [Open-Meteo](https://open-meteo.com) — free for non-commercial use, no API key required. Every response is validated at the network boundary with Malli before the UI sees it. The service worker caches the app shell only and never caches Open-Meteo responses.
 
-Device-location labels are resolved locally from bundled GeoNames data; the lookup does not call a geocoder.
+Device-location fixes are shown under a generic localized label (`Your area`, `Votre secteur`, `Tu zona`); Daymark does not reverse-geocode them. Typed place search sends the query text to Open-Meteo geocoding, never coordinates.
 
 ## Voice (Android only)
 
@@ -275,7 +275,6 @@ Daymark is licensed under the [MIT License](LICENSE). Copyright (c) 2026 Sami Be
 
 The MIT licence covers this repository's own source. Bundled and downloaded third-party components keep their own upstream terms and are **not** relicensed by it:
 
-- **GeoNames** locality data — CC BY 4.0, credited in the in-app privacy policy
 - **Kokoro** runtime, model and the `bm_fable` voice — their own licences, listed with the assets; the model bytes are delivered as a Play asset pack and are not in git
 - **sherpa-onnx** and the **Parakeet TDT 0.6B v3** model — their own upstream licences
 - **Self-hosted fonts** — SIL Open Font License 1.1
