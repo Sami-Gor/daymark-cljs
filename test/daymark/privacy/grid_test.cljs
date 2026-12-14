@@ -163,3 +163,178 @@
            (.-message (try (cell 91 0) (catch :default e e)))))
     (is (= "longitude must be a finite value between -180 and 180"
            (.-message (try (cell 0 181) (catch :default e e)))))))
+
+(defn- legacy-round
+  "Pre-change six-decimal rounding, including the clamp at ±180."
+  [coordinate step]
+  (let [scaled (* (js/Math.round (/ coordinate step)) step)
+        rounded (js/parseFloat (.toFixed scaled 6))]
+    (if (js/Object.is rounded -0) 0 rounded)))
+
+(defn- legacy-cell
+  "Parent revision: round, then clamp the centre into [-180, 180]."
+  [lat lon]
+  (let [rounded-lat (legacy-round lat grid/grid-degrees)
+        safe-lat (max (- grid/max-grid-latitude)
+                      (min grid/max-grid-latitude rounded-lat))
+        step (grid/longitude-grid-degrees safe-lat)
+        rounded-lon (legacy-round lon step)]
+    {:latitude safe-lat
+     :longitude (max -180 (min 180 rounded-lon))}))
+
+(defn- idempotent-at? [lat lon]
+  (let [once (cell lat lon)]
+    (= once (cell (:latitude once) (:longitude once)))))
+
+(def ^:private seam-longitudes
+  [179.99 179.999349 180 -179.999349 -179.99 -180])
+
+(def ^:private seam-latitudes
+  [0 40 67.2 67.225 67.25 67.275 67.3 74.8 80 85.75 89.975])
+
+(defn- preimage-area
+  "km² of a longitude span `width` at `lat`, using the production area formula's
+   factors. The span is the measured preimage, not the nominal step."
+  [lat width]
+  (let [absolute (min (js/Math.abs lat) grid/max-grid-latitude)
+        top (min 90 (+ absolute (/ grid/grid-degrees 2)))
+        km-width (* grid/km-per-degree grid/grid-degrees)
+        km-height (* grid/km-per-degree
+                      width
+                      (js/Math.cos (* top (/ js/Math.PI 180))))]
+    (* km-width km-height)))
+
+(defn- basin-width
+  "In-domain degrees that Math.round assigns to index `k`.
+
+   A basin that does not cross ±180 has width equal to the step. A clipped
+   basin uses the length of its intersection with [-180, 180]."
+  [k step]
+  (let [lo (* (- k 0.5) step)
+        hi (* (+ k 0.5) step)]
+    (if (and (>= lo -180) (<= hi 180))
+      step
+      (max 0 (- (min 180 hi) (max -180 lo))))))
+
+(defn- index-centre
+  [k step]
+  (let [rounded (js/parseFloat (.toFixed (* k step) 6))]
+    (if (js/Object.is rounded -0) 0 rounded)))
+
+(defn- minimum-preimage-area
+  "Smallest km² of any longitude value `round-to-grid` emits at `lat`.
+
+   An unclipped basin is one step wide, so its area is the nominal cell.
+   A basin that crosses ±180 contributes only its in-domain length, and
+   `round-to-grid` decides which six-decimal longitude that length belongs
+   to. Lengths that land on the same longitude are added before the area
+   is computed."
+  [lat]
+  (let [step (grid/longitude-grid-degrees lat)
+        k0 (- (js/Math.round (/ -180 step)) 3)
+        k1 (+ (js/Math.round (/ 180 step)) 3)]
+    (loop [k k0 widths {}]
+      (if (> k k1)
+        (reduce (fn [acc width]
+                  (let [area (preimage-area lat width)]
+                    (if (nil? acc) area (min acc area))))
+                nil
+                (vals widths))
+        (let [lo (* (- k 0.5) step)
+              hi (* (+ k 0.5) step)
+              width (basin-width k step)]
+          (if-not (pos? width)
+            (recur (inc k) widths)
+            (let [clipped? (or (< lo -180) (> hi 180))
+                  out (if clipped?
+                        (let [left (max -180 lo)
+                              right (min 180 hi)
+                              probe (min 180 (max -180 (/ (+ left right) 2)))]
+                          (:longitude (cell lat probe)))
+                        (index-centre k step))]
+              (recur (inc k)
+                     (update widths out (fnil + 0) width)))))))))
+
+(deftest seam-boundaries
+  (testing "equator keeps mirror images; each half is still at least 3 km²"
+    (is (= 180 (:longitude (cell 0 180))))
+    (is (= -180 (:longitude (cell 0 -180))))
+    (is (= 180 (:longitude (cell 0 179.99))))
+    (is (= -180 (:longitude (cell 0 -179.99)))))
+  (testing "above 39.211° the two halves of a seam-centred cell share the label 180"
+    (is (= 180 (:longitude (cell 40 180))))
+    (is (= 180 (:longitude (cell 40 -180))))
+    (is (= 180 (:longitude (cell 40 179.999349))))
+    (is (= 180 (:longitude (cell 40 -179.999349)))))
+  (testing "the listed seam longitudes at each latitude"
+    (doseq [lat seam-latitudes
+            lon seam-longitudes]
+      (is (idempotent-at? lat lon) [lat lon])
+      (is (<= -180 (:longitude (cell lat lon)) 180) [lat lon])))
+  (testing "67.25° pulls the overflowing centre back in index space"
+    (is (= 179.986823 (:longitude (cell 67.25 180))))
+    (is (= -179.986823 (:longitude (cell 67.25 -180))))
+    (is (= 179.986823 (:longitude (cell 67.25 179.99))))
+    (is (= 179.986823 (:longitude (cell 67.25 179.999349))))
+    (is (= -179.986823 (:longitude (cell 67.25 -179.99))))
+    (is (= -179.986823 (:longitude (cell 67.25 -179.999349))))
+    (is (= {:latitude 67.25 :longitude 179.986823} (cell 67.25 179.986822)))
+    (is (= {:latitude 67.25 :longitude 179.986823} (cell 67.25 179.986823)))
+    (is (idempotent-at? 67.25 179.986822))
+    (is (idempotent-at? 67.25 179.986823))
+    (is (idempotent-at? 67.25 180))
+    (is (idempotent-at? 67.25 -180)))
+  (testing "neighbouring grains stay mirrors and idempotent"
+    (doseq [[lat positive negative] [[67.2 179.962900 -179.962900]
+                                     [67.225 179.974832 -179.974832]
+                                     [67.275 179.973792 -179.973792]
+                                     [67.3 179.985876 -179.985876]]]
+      (is (= positive (:longitude (cell lat 180))) lat)
+      (is (= negative (:longitude (cell lat -180))) lat)
+      (is (idempotent-at? lat 180))
+      (is (idempotent-at? lat -180))))
+  (testing "higher seam latitudes and the pinned poles"
+    (is (= 179.973575 (:longitude (cell 74.8 180))))
+    (is (= -179.973575 (:longitude (cell 74.8 -180))))
+    (is (= 179.954460 (:longitude (cell 80 180))))
+    (is (= -179.954460 (:longitude (cell 80 -180))))
+    (is (= 179.934442 (:longitude (cell 85.75 180))))
+    (is (= -179.934442 (:longitude (cell 85.75 -180))))
+    (is (= {:latitude 89.975 :longitude 177.544599} (cell 90 180)))
+    (is (= {:latitude -89.975 :longitude -177.544599} (cell -90 -180)))
+    (is (= {:latitude 89.975 :longitude 177.544599} (cell 89.975 180)))
+    (is (= {:latitude 89.975 :longitude -177.544599} (cell 89.975 -180)))))
+
+(deftest preimage-width-stays-at-least-three-square-kilometres
+  (testing "67.25° and 85.75° no longer emit a sub-3 km² sliver"
+    (doseq [lat [67.25 85.75]]
+      (is (>= (minimum-preimage-area lat) grid/min-cell-area-km2) lat)))
+  (testing "every other grain's actual preimage is at least 3 km²"
+    ;; ±89.975 is the pinned pole cell. Its basin is clipped by ±180 and
+    ;; already covers every legal longitude out to about ±155°, so widening
+    ;; it would move |lon| ≤ 170. The measured area there is about 1.666 km².
+    (doseq [i (range -3599 3600)]
+      (let [lat (js/parseFloat (.toFixed (* i grid/grid-degrees) 6))]
+        (when-not (= (js/Math.abs lat) grid/max-grid-latitude)
+          (is (>= (minimum-preimage-area lat) grid/min-cell-area-km2) lat)))))
+  (testing "the pinned pole cells keep their centres and their clipped area"
+    (let [north (minimum-preimage-area 89.975)
+          south (minimum-preimage-area -89.975)]
+      (is (< 1.6 north 1.7))
+      (is (< 1.6 south 1.7))
+      (is (= 177.544599 (:longitude (cell 89.975 180))))
+      (is (= -177.544599 (:longitude (cell -89.975 -180)))))))
+
+(deftest ordinary-longitudes-match-the-parent-clamp
+  (testing "city pins"
+    (is (= {:latitude 51.5 :longitude -0.125} (cell 51.5 -0.125)))
+    (is (= {:latitude -33.875 :longitude 151.2} (cell -33.875 151.2)))
+    (is (= {:latitude 0 :longitude 0} (cell 0 0))))
+  (testing "|longitude| ≤ 170 is unchanged at every latitude grain"
+    (doseq [i (range -3599 3600)]
+      (let [lat (js/parseFloat (.toFixed (* i grid/grid-degrees) 6))
+            mismatch (some (fn [lon]
+                             (when-not (= (legacy-cell lat lon) (cell lat lon))
+                               lon))
+                           (range -170 171))]
+        (is (nil? mismatch) [lat mismatch])))))
