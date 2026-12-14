@@ -1,29 +1,29 @@
 # Antimeridian seam review
 
-**Status:** Local engineering record only. Not pushed as an implementation, not reviewed in a pull request, and not merged into `main`.
+**Status:** The implementation was published as PR #25 and merged into `main` as `922786e4d56a27e850b93d8534b13d90cb22ec11` (head `1982e4d5095cbcd4f6bf5024b26593885e5c5639`, base `7b881e26e451a1f1f2c2a969ed95390532eec132`).
 
 **Recorded:** 2026-12-14
 
-This note preserves an investigation and a local implementation of a seam-only longitude adjustment for `src/daymark/privacy/grid.cljs`. The implementation commit exists only in a local Git repository. Current `origin/main` (`7b881e26e451a1f1f2c2a969ed95390532eec132`) still clamps longitude with `(max -180 (min 180 rounded-lon))` and does not contain `round-longitude`.
+This note preserves an investigation and the seam-only longitude adjustment for `src/daymark/privacy/grid.cljs`. The implementation was published as PR #25 and merged into `main` as `922786e4d56a27e850b93d8534b13d90cb22ec11` (head `1982e4d5095cbcd4f6bf5024b26593885e5c5639`, base `7b881e26e451a1f1f2c2a969ed95390532eec132`). `main` now contains `round-longitude`.
 
 The 3 km² floor is **not** claimed to hold for every cell this change would emit. The two pole cells at ±89.975° remain about 1.67 km². That exception is intentional.
 
 ## Three separate facts
 
-1. **Implementation was completed locally.** Commit `573fa35b461178afa2238c377c846f99699830cd` is on local branch `cursor/antimeridian-seam-ae1b`. `git cat-file -t 573fa35` returns `commit`. `git branch -r --contains 573fa35` is empty. The commit is not an ancestor of `origin/main`.
+1. **Implementation was completed locally, then published.** Commit `573fa35b461178afa2238c377c846f99699830cd` is on branch `cursor/antimeridian-seam-ae1b`. `git cat-file -t 573fa35` returns `commit`. It was published as PR #25 and merged into `main` as `922786e4d56a27e850b93d8534b13d90cb22ec11` (head `1982e4d5095cbcd4f6bf5024b26593885e5c5639`, base `7b881e26e451a1f1f2c2a969ed95390532eec132`).
 2. **Verification was completed locally** on 2026-12-14, against that working tree, before the commit was created at 01:44:55Z. It is not a GitHub Actions result.
-3. **Integration has not happened.** Nothing from this commit was pushed. No implementation pull request was opened. `main` was not updated with this change.
+3. **Integration.** The implementation was published as PR #25 and merged into `main` as `922786e4d56a27e850b93d8534b13d90cb22ec11` (head `1982e4d5095cbcd4f6bf5024b26593885e5c5639`, base `7b881e26e451a1f1f2c2a969ed95390532eec132`).
 
 ## Provenance
 
 | Item | Value |
 |---|---|
 | Full implementation SHA | `573fa35b461178afa2238c377c846f99699830cd` |
-| Parent / base SHA | `3ae20569cdae5f5da8d9390a363d413ee6e974ef` (merge of PR #12). That parent is an ancestor of today's `origin/main`, but the implementation commit is not. |
+| Parent / base SHA | `3ae20569cdae5f5da8d9390a363d413ee6e974ef` (merge of PR #12). The published pull request used base `7b881e26e451a1f1f2c2a969ed95390532eec132` and merged as `922786e4d56a27e850b93d8534b13d90cb22ec11`. |
 | Author date | 2026-12-14T01:44:55Z |
 | Subject | `fix: keep dateline cells at least 3 km²` |
 | Files in the commit | `src/daymark/privacy/grid.cljs` (+100/−6), `test/daymark/privacy/grid_test.cljs` (+175) |
-| Local branch | `cursor/antimeridian-seam-ae1b` (not pushed) |
+| Local branch | `cursor/antimeridian-seam-ae1b`, published as PR #25 and merged into `main` |
 
 `git show --stat 573fa35` reports `2 files changed, 269 insertions(+), 6 deletions(-)`.
 
@@ -35,9 +35,9 @@ New tests in that commit, all in `test/daymark/privacy/grid_test.cljs`:
 
 Production helpers added in `src/daymark/privacy/grid.cljs`: `index-centre`, `toward-zero`, `basin-clipped?`, `in-domain-width`, `reaches-ordinary-longitude?`, `seam-halves-below-floor?`, `clipped-preimage-below-floor?`, `round-longitude`. `round-to-grid` calls `round-longitude` instead of clamping.
 
-## What `main` still does
+## Behaviour before the merge
 
-On the parent revision, and still on `origin/main`, `round-to-grid` rounds longitude with `Math.round` and six-decimal `toFixed`, then forces the result into range:
+Before PR #25, on the parent revision and on `origin/main` at `7b881e26e451a1f1f2c2a969ed95390532eec132`, `round-to-grid` rounds longitude with `Math.round` and six-decimal `toFixed`, then forces the result into range:
 
 ```clojure
 :longitude (max -180 (min 180 rounded-lon))
@@ -51,9 +51,9 @@ At latitude 67.25° the step is `0.025053845006529248`°. `180 / step` is `7184.
 
 Where the centre is exactly ±180 (`step` 0.025°, roughly `|latitude|` below 67.2°), each side of the dateline cell is half a step. That half drops below 3 km² from about **39.211°** upward. The clamp is the extreme of this split, not a different mechanism. Away from the seam the clamp does nothing. The pinned poles stay `(90, 180) → {89.975, 177.544599}` and `(-90, -180) → {-89.975, -177.544599}`, because that large step rounds inward.
 
-## Local implementation (not on `main`)
+## Behaviour after the merge
 
-`573fa35` keeps latitude rounding, the longitude-step formula, and six-decimal centres. It does not add a global circular lattice and it does not wrap centres by ±360°.
+After `922786e4d56a27e850b93d8534b13d90cb22ec11`, `main` has the behaviour below. `573fa35` keeps latitude rounding, the longitude-step formula, and six-decimal centres. It does not add a global circular lattice and it does not wrap centres by ±360°.
 
 `round-longitude` does this:
 
@@ -113,3 +113,7 @@ The log's shell used `set -e`. A failing privacy, CSS, model, build, Playwright,
 - No GitHub Actions log exists for this commit.
 
 No check was re-run on a later date for this note. Numbers above are from the 2026-12-14 local run and the recovered review scripts, matched to commit `573fa35`.
+
+## GitHub Actions
+
+This run is separate from the 2026-12-14 local evidence and from the list above. [Daymark CLJS CI run 49415879664](https://github.com/Sami-Gor/daymark-cljs/actions/runs/49415879664) passed `privacy-and-cljs` and `android` on `1982e4d5095cbcd4f6bf5024b26593885e5c5639`.
