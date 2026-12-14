@@ -2,6 +2,9 @@
   (:require [garden.core :as garden]
             [garden.stylesheet :as stylesheet]))
 
+(def ^:private outline-none-token
+  "daymark-outline-none")
+
 (def styles
   [
   ;; Daymark — web shell.
@@ -3339,7 +3342,7 @@
     :color "var(--ink)"
     :font-size "12px"
     :font-weight "600"
-    :outline "none"
+    :outline outline-none-token
    }]
 
   [".location-search-field input::placeholder"
@@ -3647,24 +3650,41 @@
      }])
 ])
 
-(defn- preserve-calc-operators
-  "YUI, which Garden runs when :pretty-print? is false, deletes the
-   whitespace CSS requires on both sides of + inside calc(). Without
-   it the declaration is invalid and the browser drops it."
+(def ^:private plus-functions
+  "Functions whose `+` must keep CSS whitespace. `min(` does not match
+   inside `minmax(` because the character before `min` is a letter."
+  ["calc(" "clamp(" "min(" "max("])
+
+(defn- plus-function-at
+  "Name of a plus-function starting at `i`, or nil."
+  [^String css i]
+  (some (fn [^String name]
+          (when (and (<= (+ i (count name)) (count css))
+                     (.regionMatches css i name 0 (count name))
+                     (or (zero? i)
+                         (not (Character/isLetterOrDigit
+                                (.charAt css (dec i))))))
+            name))
+        plus-functions))
+
+(defn repair-minified
+  "Restore whitespace around `+` inside calc, clamp, min, and max.
+
+   YUI deletes that whitespace, and CSS then drops the declaration.
+   `outline: none` is carried as `outline-none-token` so this does not
+   rewrite an intentional `outline:0`."
   [css]
   (let [sb (StringBuilder.)
         n (count css)]
     (loop [i 0 depth 0]
       (if (>= i n)
-        (str sb)
-        (let [calc? (and (.regionMatches ^String css i "calc(" 0 5)
-                         (or (zero? i)
-                             (not (Character/isLetterOrDigit (.charAt ^String css (dec i))))))]
+        (-> (str sb)
+            (.replace (str "outline:" outline-none-token) "outline:none")
+            (.replace (str "outline: " outline-none-token) "outline:none"))
+        (if-let [name (plus-function-at css i)]
+          (do (.append sb name)
+              (recur (+ i (count name)) (inc depth)))
           (cond
-            calc?
-            (do (.append sb "calc(")
-                (recur (+ i 5) (inc depth)))
-
             (and (pos? depth) (= \( (.charAt ^String css i)))
             (do (.append sb \()
                 (recur (inc i) (inc depth)))
@@ -3681,12 +3701,47 @@
             (do (.append sb (.charAt ^String css i))
                 (recur (inc i) depth))))))))
 
+(defn repair-samples!
+  "Throw when the minifier repair drifts. Called from `bb check:css`."
+  []
+  (let [cases [["calc plus"
+                "a{width:calc(100%+8px)}"
+                "a{width:calc(100% + 8px)}"]
+               ["clamp plus"
+                "a{width:clamp(8px,100%+8px,40px)}"
+                "a{width:clamp(8px,100% + 8px,40px)}"]
+               ["min plus"
+                "a{width:min(100%+8px,40px)}"
+                "a{width:min(100% + 8px,40px)}"]
+               ["max plus"
+                "a{width:max(100%+8px,20px)}"
+                "a{width:max(100% + 8px,20px)}"]
+               ["nested calc and clamp"
+                "a{width:calc(100%+clamp(1px,2%+3px,4px))}"
+                "a{width:calc(100% + clamp(1px,2% + 3px,4px))}"]
+               ["calc minus is left as YUI emitted it"
+                "a{width:calc(100% - 8px)}"
+                "a{width:calc(100% - 8px)}"]
+               ["minmax is not treated as max"
+                "a{grid-template-columns:minmax(0,1fr)}"
+                "a{grid-template-columns:minmax(0,1fr)}"]
+               ["intentional outline width stays zero"
+                "a{outline:0}b{outline:0px}"
+                "a{outline:0}b{outline:0px}"]
+               ["outline none token"
+                (str "a{outline:" outline-none-token "}")
+                "a{outline:none}"]]
+        bad (into []
+                  (keep (fn [[label in expected]]
+                          (let [got (repair-minified in)]
+                            (when-not (= got expected)
+                              {:label label :in in :got got :expected expected}))))
+                  cases)]
+    (when (seq bad)
+      (throw (ex-info "CSS minifier repair samples failed" {:bad bad})))
+    nil))
+
 (defn generate! []
-  (let [css (garden/css {:pretty-print? false} styles)
-        ;; YUI also rewrites `outline: none` to `outline: 0`. Width 0 is not
-        ;; the same declaration as style none, so keep the authored keyword.
-        fixed (-> css
-                   preserve-calc-operators
-                   (.replace "outline:0" "outline:none"))]
-    (spit "assets/public/styles.css" fixed)
+  (let [css (repair-minified (garden/css {:pretty-print? false} styles))]
+    (spit "assets/public/styles.css" css)
     nil))
