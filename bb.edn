@@ -3,8 +3,19 @@
  {:requires ([babashka.process :refer [shell]]
             [clojure.edn :as edn])
 
+  generate:css
+  {:doc "Compile Garden styles to assets/public/styles.css"
+   :task (shell "clojure -M:css -e '(require (quote daymark.styles)) (daymark.styles/generate!)'")}
+
+  check:css
+  {:doc "Fail if the minifier repairs regress, or if styles.css differs from this generate"
+   :task (do
+           (shell "clojure -M:css -e '(require (quote daymark.styles)) (daymark.styles/repair-samples!) (daymark.styles/generate!)'")
+           (shell "git diff --exit-code -- assets/public/styles.css"))}
+
   sync-static
-  {:doc "Copy static assets into dist/public"
+  {:depends [generate:css]
+   :doc "Copy static assets into dist/public"
    :task (do
            (shell "mkdir -p dist/public")
            (shell "cp -R assets/public/. dist/public/"))}
