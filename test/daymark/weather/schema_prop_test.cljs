@@ -1,9 +1,9 @@
 (ns daymark.weather.schema-prop-test
   (:require [cljs.test :refer [deftest is testing]]
             [clojure.string :as str]
-            [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
             [clojure.test.check.properties :as prop]
+            [daymark.test-check :as check]
             [daymark.weather.schema :as weather]
             [malli.core :as m]))
 
@@ -53,11 +53,11 @@
     (doseq [payload [{} nil {:current {:temperature_2m "hot" :weather_code 1}}
                      {:latitude 51.5074 :longitude -0.1278}]]
       (is (typed-failure? (weather/decode-forecast payload 51.5 -0.125)))))
-  (let [result (tc/quick-check 80
-                               (prop/for-all [payload malformed-gen]
-                                 (typed-failure? (weather/decode-forecast payload 0 0))))]
+  (let [result (check/check 80
+                            (prop/for-all [payload malformed-gen]
+                              (typed-failure? (weather/decode-forecast payload 0 0))))]
     (is (:pass? result)
-        (pr-str (select-keys result [:fail :shrunk :result])))))
+        (pr-str (select-keys result [:fail :shrunk :result :seed])))))
 
 (deftest unexpected-fields-are-stripped
   (testing "a marker key is removed from the decoded forecast and from the stripped body"
@@ -78,9 +78,9 @@
       (is (= -0.125 (:longitude decoded)))
       (is (not (str/includes? (pr-str decoded) marker)))
       (is (not (str/includes? (pr-str decoded) "51.5074")))))
-  (let [result (tc/quick-check 60
-                               (prop/for-all [extra-key extra-key-gen
-                                              extra-val (gen/fmap #(str "leak-" %) gen/nat)]
+  (let [result (check/check 60
+                            (prop/for-all [extra-key extra-key-gen
+                                           extra-val (gen/fmap #(str "leak-" %) gen/nat)]
                                  (let [payload (assoc valid-forecast extra-key extra-val)
                                        stripped (weather/strip-response weather/forecast-response payload)
                                        decoded (weather/decode-forecast payload 10 20)]
@@ -92,7 +92,7 @@
                                         (= 20 (:longitude decoded))
                                         (not (str/includes? (pr-str decoded) extra-val))))))]
     (is (:pass? result)
-        (pr-str (select-keys result [:fail :shrunk :result])))))
+        (pr-str (select-keys result [:fail :shrunk :result :seed])))))
 
 (deftest places-and-air-follow-the-same-boundary
   (is (typed-failure? (weather/decode-places {:results "nope"})))

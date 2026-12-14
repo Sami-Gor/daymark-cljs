@@ -1,9 +1,9 @@
 (ns daymark.voice.intent-prop-test
   (:require [cljs.test :refer [deftest is]]
             [clojure.string :as str]
-            [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
             [clojure.test.check.properties :as prop]
+            [daymark.test-check :as check]
             [daymark.voice.intent :as intent]))
 
 (def ^:private forecast
@@ -57,11 +57,11 @@
   (intent/answer "bz bz" forecast locale :c))
 
 (deftest each-locale-parses-its-own-phrases
-  (let [result (tc/quick-check 60
-                               (prop/for-all [locale (gen/elements locales)
-                                              intent-key (gen/elements intent/intent-order)
-                                              prefix pad-gen
-                                              suffix pad-gen]
+  (let [result (check/check 60
+                            (prop/for-all [locale (gen/elements locales)
+                                           intent-key (gen/elements intent/intent-order)
+                                           prefix pad-gen
+                                           suffix pad-gen]
                                  (let [phrase (get-in triggers [locale intent-key])
                                        transcript (str prefix phrase suffix)
                                        heard (intent/recognize locale transcript)
@@ -72,18 +72,18 @@
                                         (not (str/includes? spoken "LAT-SENTINEL"))
                                         (not (str/includes? spoken "LON-SENTINEL"))))))]
     (is (:pass? result)
-        (pr-str (select-keys result [:fail :shrunk :result])))))
+        (pr-str (select-keys result [:fail :shrunk :result :seed])))))
 
 (deftest unknown-transcripts-stay-in-locale-and-drop-coordinates
-  (let [result (tc/quick-check 40
-                               (prop/for-all [locale (gen/elements locales)
-                                              noise noise-gen]
+  (let [result (check/check 40
+                            (prop/for-all [locale (gen/elements locales)
+                                           noise noise-gen]
                                  (let [spoken (intent/answer noise forecast locale :c)]
                                    (and (nil? (intent/recognize locale noise))
                                         (= spoken (unknown locale))
                                         (not (str/includes? spoken "LAT-SENTINEL"))))))]
     (is (:pass? result)
-        (pr-str (select-keys result [:fail :shrunk :result])))))
+        (pr-str (select-keys result [:fail :shrunk :result :seed])))))
 
 (deftest the-same-question-is-answered-in-the-active-locale
   (let [en (intent/answer "uv" forecast :en :c)

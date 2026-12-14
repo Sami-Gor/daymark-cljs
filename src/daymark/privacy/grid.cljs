@@ -131,11 +131,11 @@
 
 (s/fdef approximate-cell-area-km2
   :args (s/cat :latitude ::latitude)
-  :ret (s/and number? #(>= % (- min-cell-area-km2 1e-6))))
+  :ret (s/and number? #(>= % min-cell-area-km2)))
 
 (s/fdef round-to-grid
   :args (s/cat :lat ::latitude :lon ::longitude)
   :ret ::cell
   :fn (fn [{:keys [ret]}]
-        (and (>= (approximate-cell-area-km2 (:latitude ret)) (- min-cell-area-km2 1e-6))
+        (and (>= (approximate-cell-area-km2 (:latitude ret)) min-cell-area-km2)
              (= ret (round-to-grid (:latitude ret) (:longitude ret))))))
