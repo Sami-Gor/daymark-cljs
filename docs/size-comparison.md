@@ -7,9 +7,11 @@ after the visual-parity change (self-hosted fonts, original type scale). Origina
 
 | Artifact | Raw | Gzip | Brotli |
 |---|---:|---:|---:|
-| `dist/public/js/main.js` | 650536 | 173496 | 144441 |
-| `dist/public/styles.css` | 25982 | 6335 | 5341 |
-| `dist/public` | 778505 | 291039 | 260753 |
+| `dist/public/js/main.js` | 765118 | 203326 | 168583 |
+| `dist/public/styles.css` | 40712 | 8866 | 7774 |
+| `dist/public` | 7971349 | 7078359 | 6679783 |
+
+`dist/public` now includes the `store-assets/` promo PNGs copied from `assets/public`; those images account for roughly 6.6 MB of the raw total. If the web host does not need them, exclude that directory from `sync-static`/deployment; the table reports the current `bb check:size` output unchanged.
 
 The web shell now self-hosts the original Daymark typefaces (`assets/public/fonts/`,
 110 KB of woff2: Fraunces, Plus Jakarta Sans and two DM Mono weights). The

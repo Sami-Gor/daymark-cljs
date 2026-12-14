@@ -6,6 +6,12 @@
 **Rule:** any visual or behavioural difference from this document is a defect in the rewrite,
 unless this document is amended first, with evidence.
 
+> **Historical baseline (v2.5).** This file records the frozen v2.5 behavior used for parity work.
+> Current Daymark 3.0 differs: the active staleness threshold is 3 hours (not 2), the legacy
+> `DaymarkWidgetProvider` is retired, and `CljsWidgetProvider` is the sole registered provider.
+> The 2.2.0 / versionCode 4 APK identity below is the historical capture, not the current
+> 3.0.0 / versionCode 6 app.
+
 ---
 
 ## 1. Provenance of the baseline
