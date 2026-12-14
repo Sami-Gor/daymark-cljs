@@ -33,6 +33,16 @@ jobs:
           if [ -d "${HOME}/.m2/repository" ]; then
             find "${HOME}/.m2/repository" -name '*.lastUpdated' -delete
           fi
+      - name: Use a Maven Central mirror
+        # repo1.maven.org rate-limits shared GitHub runner IPs (HTTP 429),
+        # which failed the ClojureScript test compile even with the dependency
+        # cache restored. Keep this CI-only so local resolution is unchanged.
+        run: |
+          mkdir -p "$RUNNER_TEMP/clojure-config"
+          cat > "$RUNNER_TEMP/clojure-config/deps.edn" <<'EOF'
+          {:mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}}}
+          EOF
+          echo "CLJ_CONFIG=$RUNNER_TEMP/clojure-config" >> "$GITHUB_ENV"
       - name: Check version alignment
         run: bb check:version
       - name: Generated CSS matches the commit
