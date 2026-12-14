@@ -1,0 +1,2 @@
+# Keep this directory in git so :app:assetPackReleasePreBundleTask has an assets dir on a fresh checkout.
+# Model weights are downloaded, pinned and verified by bb check:models; never commit them.

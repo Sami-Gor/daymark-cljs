@@ -15,4 +15,5 @@ android/build/
 android/app/build/
 android/keystore.properties
 android/local.properties
-android/voice_models/src/main/assets/
+android/voice_models/src/main/assets/*
+!android/voice_models/src/main/assets/.gitkeep
