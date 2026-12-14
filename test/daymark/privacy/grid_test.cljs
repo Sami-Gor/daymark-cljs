@@ -1,14 +1,16 @@
 (ns daymark.privacy.grid-test
-  (:require [cljs.test :refer [deftest is testing]]
+  (:require [cljs.spec.alpha :as s]
+            [cljs.test :refer [deftest is testing]]
             [daymark.privacy.grid :as grid]))
-
-(def ^:private min-area (- grid/min-cell-area-km2 1e-9))
 
 (defn- cell [lat lon]
   (grid/round-to-grid lat lon))
 
 (defn- area-ok? [lat]
-  (>= (grid/approximate-cell-area-km2 lat) min-area))
+  (>= (grid/approximate-cell-area-km2 lat) grid/min-cell-area-km2))
+
+(defn- ret-spec [sym]
+  (:ret (s/get-spec sym)))
 
 (deftest equator
   (testing "origin stays on the 0.025° cell and the longitude step does not widen"
@@ -130,11 +132,26 @@
     (doseq [lat [-89.93916 89.93916]]
       (is (>= (grid/approximate-cell-area-km2 lat) grid/min-cell-area-km2) lat)
       (is (>= (grid/longitude-grid-degrees lat) grid/grid-degrees) lat)))
-  (testing "every latitude cell on the 0.025° grain represents at least 3 km²"
-    (doseq [i (range -3599 3600)]
-      (let [lat (js/parseFloat (.toFixed (* i grid/grid-degrees) 6))]
-        (is (>= (grid/approximate-cell-area-km2 lat) grid/min-cell-area-km2)
-            lat)))))
+  (testing "the registered spec is the 3 km² floor, and every grain cell meets it"
+    ;; One ulp under 3 must fail the spec. The old formula produced exactly
+    ;; this double on the latitudes the property test used to shrink to.
+    (let [area-ret (ret-spec `grid/approximate-cell-area-km2)
+          step-ret (ret-spec `grid/longitude-grid-degrees)
+          cell-fn (:fn (s/get-spec `grid/round-to-grid))]
+      (is (s/valid? area-ret grid/min-cell-area-km2))
+      (is (not (s/valid? area-ret 2.9999999999999996)))
+      (doseq [i (range -3599 3600)]
+        (let [lat (js/parseFloat (.toFixed (* i grid/grid-degrees) 6))
+              area (grid/approximate-cell-area-km2 lat)
+              step (grid/longitude-grid-degrees lat)]
+          (is (s/valid? area-ret area) lat)
+          (is (s/valid? step-ret step) lat)))
+      (doseq [[lat lon] [[74.7942616584769 -1.4895944477899548e-9]
+                         [71.03125 1]
+                         [90 0]
+                         [-90 0]
+                         [0 0]]]
+        (is (s/valid? cell-fn {:ret (cell lat lon)}) [lat lon])))))
 
 (deftest rejected-coordinates
   (testing "non-finite and out-of-range positions are not rounded into a request"

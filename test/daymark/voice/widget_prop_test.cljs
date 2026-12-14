@@ -1,9 +1,9 @@
 (ns daymark.voice.widget-prop-test
   (:require [cljs.test :refer [deftest is]]
             [clojure.string :as str]
-            [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
             [clojure.test.check.properties :as prop]
+            [daymark.test-check :as check]
             [daymark.voice.widget :as widget]))
 
 (def ^:private value-gen
@@ -33,10 +33,10 @@
          (every? string? (vals snap)))))
 
 (deftest snapshots-reject-coordinates-on-arbitrary-maps
-  (let [result (tc/quick-check 80
-                               (prop/for-all [generated input-gen
-                                              lat (gen/double* {:min -85 :max 85 :infinite? false :NaN? false})
-                                              lon (gen/double* {:min -180 :max 180 :infinite? false :NaN? false})]
+  (let [result (check/check 80
+                            (prop/for-all [generated input-gen
+                                           lat (gen/double* {:min -85 :max 85 :infinite? false :NaN? false})
+                                           lon (gen/double* {:min -180 :max 180 :infinite? false :NaN? false})]
                                  (let [forecast (merge (when (map? (:forecast generated)) (:forecast generated))
                                                        {:latitude sentinel
                                                         :longitude sentinel
@@ -53,4 +53,4 @@
                                                      :updated-at "2026-12-12T12:00:00.000Z"})]
                                    (snapshot-ok? input))))]
     (is (:pass? result)
-        (pr-str (select-keys result [:fail :shrunk :result])))))
+        (pr-str (select-keys result [:fail :shrunk :result :seed])))))
