@@ -33,8 +33,15 @@
 (defn sw-cache [text]
   (second (re-find #"const CACHE_NAME = '([^']+)';" text)))
 
-(defn shadow-version [text]
-  (second (re-find #"#shadow/env \[\"DAYMARK_VERSION\" \"([^\"]+)\"\]" text)))
+(defn shadow-versions
+  "Every `DAYMARK_VERSION` default in shadow-cljs.edn, in file order."
+  [text]
+  (mapv second (re-seq #"#shadow/env \[\"DAYMARK_VERSION\" \"([^\"]+)\"\]" text)))
+
+(defn shadow-references
+  "Every `daymark.version/version` reference in shadow-cljs.edn."
+  [text]
+  (count (re-seq #"daymark\.version/version" text)))
 
 (defn cljs-version [text]
   (second (re-find #"\(goog-define version \"([^\"]+)\"\)" text)))
@@ -71,9 +78,17 @@
   (let [path "shadow-cljs.edn"
         before (slurp path)
         after (str/replace before #"#shadow/env \[\"DAYMARK_VERSION\" \"[^\"]+\"\]"
-                           (str "#shadow/env [\"DAYMARK_VERSION\" \"" version-name "\"]"))]
-    (when-not (= version-name (shadow-version (if check? before after)))
-      (swap! drifts conj (str path " DAYMARK_VERSION default is not " version-name)))
+                           (str "#shadow/env [\"DAYMARK_VERSION\" \"" version-name "\"]"))
+        checked (if check? before after)
+        versions (shadow-versions checked)
+        references (shadow-references checked)]
+    (when (or (empty? versions)
+              (not-every? #(= version-name %) versions)
+              (not= references (count versions)))
+      (swap! drifts conj
+             (str path " has " references " daymark.version/version reference(s) but "
+                  (pr-str versions) " DAYMARK_VERSION default(s); every one must be "
+                  version-name)))
     (rewrite path after))
   (let [path "src/daymark/version.cljs"
         before (slurp path)
@@ -85,5 +100,5 @@
   (when (seq @drifts)
     (die! @drifts))
   (println (if check?
-             (str "OK: version " version-name " (" version-code ") matches package.json, Gradle, the service worker, and shadow-cljs.")
+             (str "OK: version " version-name " (" version-code ") matches package.json, Gradle, the service worker, and all shadow-cljs builds.")
              (str "OK: synced version " version-name " (" version-code ")."))))

@@ -5,16 +5,17 @@
   widget view model out. No DOM, no Intl, no Date formatting APIs beyond the
   epoch accessor trio, so the module runs unchanged on Rhino inside the widget
   receiver and on the JVM/node test runner."
-  (:require [clojure.string :as string]))
+  (:require [clojure.string :as string]
+            [daymark.version]))
 
 ;; ---------------------------------------------------------------------------
 ;; Formatting primitives — mirrors the released v2.5 WidgetFormatter.
 ;; ---------------------------------------------------------------------------
 
-(def ^:private stale-after-ms (* 2 60 60 1000))
+(def ^:private stale-after-ms (* 3 60 60 1000))
 
 (defn- finite? [x]
-  (and (number? x) (.isFinite js/Number x)))
+  (and (number? x) (js/isFinite x)))
 
 (defn- round [x] (.round js/Math x))
 
@@ -131,6 +132,8 @@
   ["temperature" "feels_like" "humidity" "wind" "rain_probability" "hourly"
    "rainfall" "uv_index" "air_quality" "pressure" "visibility" "sun"])
 
+(def ^:private stat-set (set stat-order))
+
 (def default-stats
   ["temperature" "feels_like" "humidity" "wind" "rain_probability" "hourly"
    "uv_index" "sun"])
@@ -156,7 +159,7 @@
     default-stats
     (let [tokens (map string/trim (string/split serialized #","))]
       (->> tokens
-           (filter #(contains? (set stat-order) %))
+           (filter #(contains? stat-set %))
            distinct
            vec))))
 
@@ -206,26 +209,58 @@
     {:key "widget_status_updated" :arg (clock-time (:fetchedAt weather))
      :visible (not (or compact narrow))}))
 
+(defn- snapshot-input?
+  "True when `weather` is a `daymark.voice.widget` snapshot rather than the
+   older v2.5 decoded forecast map."
+  [weather]
+  (and (map? weather) (contains? weather :placeLabel)))
+
+(defn- parse-iso-ms [value]
+  (when (string? value)
+    (let [ms (.parse js/Date value)]
+      (when (finite? ms) ms))))
+
+(defn- snapshot->weather
+  "Adapt the canonical v3.0 widget snapshot to the view model's field names."
+  [snapshot]
+  (let [unit (:unit snapshot)]
+    {:placeName (:placeLabel snapshot)
+     :condition (:conditionLabel snapshot)
+     :dayCue (:dayCue snapshot)
+     :temperatureFormatted (:tempFormatted snapshot)
+     :fetchedAt (parse-iso-ms (:updatedAtIso snapshot))
+     :unit (case unit
+             "f" "fahrenheit"
+             "c" "celsius"
+             unit)}))
+
 (defn render-model
-  "Build the widget view model from a decoded snapshot map."
+  "Build the widget view model from a decoded snapshot map.
+
+   Accepts either the canonical v3.0 snapshot produced by
+   `daymark.voice.widget/build-widget-snapshot` or the older v2.5 decoded
+   forecast map used by the parity fixtures."
   [{:keys [weather options stats now]}]
-  (let [has-weather? (some? weather)
+  (let [snapshot? (snapshot-input? weather)
+        weather (if snapshot? (snapshot->weather weather) weather)
+        has-weather? (some? weather)
         width (long (or (:width options) 0))
         height (long (or (:height options) 0))
         cap (capacity width height)
         compact? (= 2 cap)
         narrow? (and (pos? width) (< width 300))
-        chosen (parse-stats stats)
+        chosen (if snapshot? ["temperature"] (parse-stats stats))
         unit (:unit weather)
         place-text (let [p (some-> (:placeName weather) string/trim)]
                      (if (and p (seq p)) p ""))
+        temp-text (or (:temperatureFormatted weather)
+                      (temperature (:temperatureC weather) unit))
         cells (->> chosen
                    (remove #{"temperature" "hourly"})
                    vec)
         stats-rows (for [index (range (min 12 (count cells)))
                          :let [stat (nth cells index)
-                               visible (and (< index (count cells)) (< index cap))]
-                         :when true]
+                               visible (< index cap)]]
                      {:index index
                       :stat stat
                       :labelKey (get label-keys stat)
@@ -250,7 +285,7 @@
              :visible true}
      :status (status-model weather compact? narrow? now)
      :current {:visible (and has-weather? (contains? (set chosen) "temperature"))}
-     :temp {:text (temperature (:temperatureC weather) unit)}
+     :temp {:text temp-text}
      :condition {:text (condition-text (:condition weather) (:weatherCode weather))
                  :visible (not compact?)}
      :stats (mapv (fn [row] (assoc row :visible (and has-weather? (:visible row)))) stats-rows)
@@ -273,12 +308,19 @@
      \"stats\": \"temperature,feels_like,...\", \"weather\": <snapshot or null>}
   returns: JSON string view model."
   [input-json]
-  (let [parsed (js->clj (.parse js/JSON input-json) :keywordize-keys true)
-        weather (:weather parsed)
-        model (render-model {:weather weather
-                             :options (:options parsed)
-                             :stats (:stats parsed)
-                             :now (long (or (:now parsed) 0))})]
-    (.stringify js/JSON (clj->js model))))
+  (try
+    (let [parsed (js->clj (.parse js/JSON input-json) :keywordize-keys true)
+          weather (:weather parsed)
+          model (render-model {:weather weather
+                               :options (:options parsed)
+                               :stats (:stats parsed)
+                               :now (long (or (:now parsed) 0))})]
+      (.stringify js/JSON (clj->js model)))
+    (catch :default _
+      (.stringify js/JSON
+                  (clj->js (render-model {:weather nil
+                                          :options nil
+                                          :stats nil
+                                          :now 0}))))))
 
-(def version "poc-1")
+(def version daymark.version/version)
