@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'io.github.takahirom.roborazzi'
 
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
@@ -48,6 +49,12 @@ android {
         // BuildConfig.DEBUG so R8 removes them from release artefacts.
         buildConfig = true
     }
+    testOptions {
+        unitTests {
+            // Robolectric needs the merged resources and the widget asset.
+            includeAndroidResources = true
+        }
+    }
     buildTypes {
         release {
             // R8 is enabled by default; pass -Pdaymark.minify=false for the
@@ -68,6 +75,11 @@ repositories {
     }
 }
 
+roborazzi {
+    // Checked-in golden baselines live next to the test.
+    outputDir.set(file("src/test/screenshots"))
+}
+
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     // Phase 0 PoC: embedded ES5 JavaScript engine for the widget decision core.
@@ -80,6 +92,9 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     // Real org.json for JVM tests: the Android stub throws on every method.
     testImplementation "org.json:json:20240303"
+    // Emulator-free widget screenshots through Robolectric native graphics.
+    testImplementation "org.robolectric:robolectric:4.18.1"
+    testImplementation "io.github.takahirom.roborazzi:roborazzi:1.50.0"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

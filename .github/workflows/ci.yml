@@ -112,5 +112,8 @@ jobs:
       - name: Merged manifest and Kotlin compile
         working-directory: android
         run: ./gradlew :app:processReleaseMainManifest :app:compileReleaseKotlin
+      - name: Widget screenshot regression tests (Robolectric, no device)
+        working-directory: android
+        run: ./gradlew :app:verifyRoborazziDebug
       - name: Privacy check, including the merged release manifest
         run: bb check:privacy
