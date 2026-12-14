@@ -33,11 +33,24 @@ jobs:
           if [ -d "${HOME}/.m2/repository" ]; then
             find "${HOME}/.m2/repository" -name '*.lastUpdated' -delete
           fi
+      - name: Use a Maven Central mirror
+        # repo1.maven.org rate-limits shared GitHub runner IPs (HTTP 429),
+        # which failed the ClojureScript test compile even with the dependency
+        # cache restored. Keep this CI-only so local resolution is unchanged.
+        run: |
+          mkdir -p "$RUNNER_TEMP/clojure-config"
+          cat > "$RUNNER_TEMP/clojure-config/deps.edn" <<'EOF'
+          {:mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}}}
+          EOF
+          echo "CLJ_CONFIG=$RUNNER_TEMP/clojure-config" >> "$GITHUB_ENV"
       - name: Check version alignment
         run: bb check:version
       - name: Generated CSS matches the commit
         run: bb check:css
-      - run: npx playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          npx playwright install --with-deps chromium
       - name: Enforce privacy and security invariants
         run: bb check:privacy
       - name: Verify voice-model pins
@@ -109,5 +122,8 @@ jobs:
       - name: Merged manifest and Kotlin compile
         working-directory: android
         run: ./gradlew :app:processReleaseMainManifest :app:compileReleaseKotlin
+      - name: Widget screenshot regression tests (Robolectric, no device)
+        working-directory: android
+        run: ./gradlew :app:verifyRoborazziDebug
       - name: Privacy check, including the merged release manifest
         run: bb check:privacy

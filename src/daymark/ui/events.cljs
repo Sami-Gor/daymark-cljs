@@ -28,25 +28,26 @@
          unit (or (storage/saved-unit) :c)
          place db/london
          supported? (voice/voice-supported?)]
-     (-> (load-fx {:locale locale
-                   :unit unit
-                   :place place
-                   :status :idle
-                   :forecast nil
-                   :error nil
-                   :request-id 0
-                   :voice-supported? supported?
-                   :voice {:status "not_installed"
-                           :progress 0
-                           :answer nil
-                           :speaking? false
-                           :listening? false
-                           :failure nil}
-                   :geo :idle
-                   :search {:query "" :results [] :seq 0}}
-                  (:latitude place)
-                  (:longitude place))
-         (cond-> supported? (assoc :voice/refresh true))))))
+     (cond-> (-> (load-fx {:locale locale
+                           :unit unit
+                           :place place
+                           :status :idle
+                           :forecast nil
+                           :error nil
+                           :request-id 0
+                           :voice-supported? supported?
+                           :voice {:status "not_installed"
+                                   :progress 0
+                                   :answer nil
+                                   :speaking? false
+                                   :listening? false
+                                   :failure nil}
+                           :geo :idle
+                           :search {:query "" :results [] :seq 0 :error nil}}
+                          (:latitude place)
+                          (:longitude place))
+                 (assoc :dom/set-lang locale))
+       supported? (assoc :voice/refresh true)))))
 
 (rf/reg-fx
  :weather/load
@@ -69,6 +70,19 @@
       (str/includes? text "not installed") :voice.needs-models
       :else :voice.error)))
 
+(defn- widget-snapshot
+  "Coordinate-free snapshot for the home-screen widget.
+
+   The rich builder carries the current readings and upcoming hourly slots, so
+   every widget size renders without waiting for a legacy v2.5 payload."
+  [db]
+  (widget/build-rich-widget-snapshot
+   {:place-label (place-label db)
+    :forecast (:forecast db)
+    :locale (:locale db)
+    :unit (:unit db)
+    :updated-at (.toISOString (js/Date.))}))
+
 (rf/reg-event-fx
  :forecast/arrived
  (fn [{:keys [db]} [_ request-id result]]
@@ -79,13 +93,7 @@
        (let [next-db (assoc db :status :ready :error nil :forecast result)]
          (cond-> {:db next-db}
            (voice/android-shell?)
-           (assoc :widget/push
-                  (widget/build-widget-snapshot
-                   {:place-label (place-label next-db)
-                    :forecast result
-                    :locale (:locale next-db)
-                    :unit (:unit next-db)
-                    :updated-at (.toISOString (js/Date.))}))))))))
+           (assoc :widget/push (widget-snapshot next-db))))))))
 
 (rf/reg-event-fx
  :place/select
@@ -102,22 +110,49 @@
                          :latitude (:latitude place)
                          :longitude (:longitude place)}
                  :geo :idle
-                 :search {:query "" :results [] :seq (inc (get-in db [:search :seq] 0))})))))
+                 :search {:query "" :results [] :seq (inc (get-in db [:search :seq] 0))
+                          :error nil})))))
 
-(rf/reg-event-db
- :locale/set
- (fn [db [_ locale]]
+(rf/reg-fx
+ :storage/save-locale
+ (fn [locale]
    (when (#{:en :fr :es} locale)
-     (storage/save-locale! locale)
-     (set! (.-lang js/document.documentElement) (name locale)))
-   (assoc db :locale locale)))
+     (storage/save-locale! locale))))
 
-(rf/reg-event-db
- :unit/set
- (fn [db [_ unit]]
+(rf/reg-fx
+ :storage/save-unit
+ (fn [unit]
    (when (#{:c :f} unit)
-     (storage/save-unit! unit))
-   (assoc db :unit unit)))
+     (storage/save-unit! unit))))
+
+(rf/reg-fx
+ :dom/set-lang
+ (fn [locale]
+   (when (and (exists? js/document) (.-documentElement js/document))
+     (set! (.-lang (.-documentElement js/document)) (name locale)))))
+
+(rf/reg-event-fx
+ :locale/set
+ (fn [{:keys [db]} [_ locale]]
+   (if-not (#{:en :fr :es} locale)
+     {}
+     (let [next-db (assoc db :locale locale)]
+       (cond-> {:db next-db
+                :storage/save-locale locale
+                :dom/set-lang locale}
+         (and (voice/android-shell?) (:forecast next-db))
+         (assoc :widget/push (widget-snapshot next-db)))))))
+
+(rf/reg-event-fx
+ :unit/set
+ (fn [{:keys [db]} [_ unit]]
+   (if-not (#{:c :f} unit)
+     {}
+     (let [next-db (assoc db :unit unit)]
+       (cond-> {:db next-db
+                :storage/save-unit unit}
+         (and (voice/android-shell?) (:forecast next-db))
+         (assoc :widget/push (widget-snapshot next-db)))))))
 
 (rf/reg-event-fx
  :search/change
@@ -142,10 +177,11 @@
  (fn [{:keys [db]} [_ query seq]]
    (if (not= seq (get-in db [:search :seq]))
      {}
-       (let [trimmed (str/trim (or query ""))]
+     (let [trimmed (str/trim (or query ""))]
        (if (< (count trimmed) 2)
          {:db (assoc-in db [:search :results] [])}
-         {:search/fetch {:query trimmed
+         {:db (assoc-in db [:search :error] nil)
+          :search/fetch {:query trimmed
                          :language (name (:locale db))
                          :seq seq}})))))
 
@@ -154,7 +190,9 @@
  (fn [db [_ seq result]]
    (if (not= seq (get-in db [:search :seq]))
      db
-     (assoc-in db [:search :results] (if (:error result) [] (:results result))))))
+     (-> db
+         (assoc-in [:search :results] (if (:error result) [] (:results result)))
+         (assoc-in [:search :error] (:error result))))))
 
 (rf/reg-event-db
  :geo/requesting
@@ -166,27 +204,39 @@
  (fn [db [_ reason]]
    (assoc db :geo reason)))
 
-(defn request-device-position!
-  "Coarse position, and only because the user pressed the button."
-  []
-  (cond
-    (not (and (exists? js/navigator) (.-geolocation js/navigator)))
-    (rf/dispatch [:geo/failed :unavailable])
+(defn- geo-failure
+  "Map `PositionError.code` to a UI state instead of treating every failure
+   as a denial."
+  [code]
+  (case code
+    1 :denied
+    2 :unavailable
+    3 :timeout
+    :unavailable))
 
-    :else
-    (do
-      (rf/dispatch [:geo/requesting])
-      (.getCurrentPosition
-       (.-geolocation js/navigator)
-       (fn [position]
-         (rf/dispatch [:geo/received
-                       (.. position -coords -latitude)
-                       (.. position -coords -longitude)]))
-       (fn [_]
-         (rf/dispatch [:geo/failed :denied]))
-       #js {:enableHighAccuracy false
-            :timeout 12000
-            :maximumAge 300000}))))
+(rf/reg-event-fx
+ :geo/request
+ (fn [{:keys [db]} _]
+   (if-not (and (exists? js/navigator) (.-geolocation js/navigator))
+     {:db (assoc db :geo :unavailable :error nil)}
+     {:db (assoc db :geo :requesting :error nil)
+      :geo/fetch true})))
+
+(rf/reg-fx
+ :geo/fetch
+ (fn [_]
+   (when (and (exists? js/navigator) (.-geolocation js/navigator))
+     (.getCurrentPosition
+      (.-geolocation js/navigator)
+      (fn [position]
+        (rf/dispatch [:geo/received
+                      (.. position -coords -latitude)
+                      (.. position -coords -longitude)]))
+      (fn [error]
+        (rf/dispatch [:geo/failed (geo-failure (when error (.-code error)))]))
+      #js {:enableHighAccuracy false
+           :timeout 12000
+           :maximumAge 300000}))))
 
 (rf/reg-event-fx
  :geo/received
@@ -199,7 +249,8 @@
                    :place {:title-key :place.here
                            :latitude (:latitude cell)
                            :longitude (:longitude cell)}
-                   :search {:query "" :results [] :seq (inc (get-in db [:search :seq] 0))})))
+                   :search {:query "" :results [] :seq (inc (get-in db [:search :seq] 0))
+                            :error nil})))
      (catch :default _
        {:db (assoc db :geo :denied)}))))
 
@@ -270,7 +321,8 @@
    (-> (voice/speak text locale)
        (.then (fn [_] (rf/dispatch [:voice/idle :speaking?])))
        (.catch (fn [error]
-                 (rf/dispatch [:voice/failed (failure-key (.-message error))]))))))
+                 (let [msg (when error (or (.-message error) (str error)))]
+                   (rf/dispatch [:voice/failed (failure-key msg)])))))))
 
 (rf/reg-event-fx
  :voice/stop
@@ -296,7 +348,8 @@
        (.then (fn [result]
                 (rf/dispatch [:voice/heard (.-transcript result)])))
        (.catch (fn [error]
-                 (rf/dispatch [:voice/failed (failure-key (.-message error))]))))))
+                 (let [msg (when error (or (.-message error) (str error)))]
+                   (rf/dispatch [:voice/failed (failure-key msg)])))))))
 
 (rf/reg-event-db
  :voice/heard

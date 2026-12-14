@@ -37,15 +37,28 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
+        <activity
+            android:name=".widget.cljs.WidgetConfigureActivity"
+            android:exported="true"
+            android:label="@string/widget_config_title"
+            android:theme="@style/WidgetConfigTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- The sole home-screen widget. ClojureScript on Rhino decides layout,
+             formatting and freshness; this receiver only binds RemoteViews. -->
         <receiver
-            android:name=".widget.DaymarkWidgetProvider"
+            android:name=".widget.cljs.CljsWidgetProvider"
+            android:label="@string/app_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/daymark_widget_info" />
+                android:resource="@xml/cljs_widget_info" />
         </receiver>
     </application>
 

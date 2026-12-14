@@ -3,12 +3,17 @@
 
    The web app has no speech capability. `supported?` is the gate the UI
    uses: it is true only for the Android shell with the native plugin
-   installed. None of these functions call a browser speech API."
+   installed. None of these functions call a browser speech API.
+
+   The single `DaymarkVoice` plugin carries both features: speech, the
+   on-demand voice pack, and the widget snapshot. Play Asset Delivery
+   decisions live in `daymark.voice.modelpack`; Kotlin only reports Play's
+   raw state."
   (:require ["@capacitor/core" :refer [Capacitor registerPlugin]]
-            [cljs.spec.alpha :as s]))
+            [cljs.spec.alpha :as s]
+            [daymark.voice.modelpack :as modelpack]))
 
 (def voice-plugin (registerPlugin "DaymarkVoice"))
-(def widget-plugin (registerPlugin "DaymarkWidget"))
 
 (defn supported?
   "True only when `platform` is `\"android\"` and `voice?` is true.
@@ -22,11 +27,12 @@
   :ret boolean?)
 
 (defn host
-  "Capacitor platform plus whether the voice and widget plugins are installed."
+  "Capacitor platform plus whether the voice-and-widget plugin is installed."
   []
-  {:platform (.getPlatform Capacitor)
-   :voice? (.isPluginAvailable Capacitor "DaymarkVoice")
-   :widget? (.isPluginAvailable Capacitor "DaymarkWidget")})
+  (let [voice? (.isPluginAvailable Capacitor "DaymarkVoice")]
+    {:platform (.getPlatform Capacitor)
+     :voice? voice?
+     :widget? voice?}))
 
 (defn voice-supported?
   "Whether this process may show Hear Today and Ask Daymark."
@@ -38,20 +44,29 @@
   []
   (= "android" (:platform (host))))
 
+(defn- pack-result [raw]
+  (let [{:keys [status ready]} (modelpack/from-pack-state raw)]
+    #js {:status status :ready ready}))
+
 (defn model-status
   "Native voice-pack status: not installed, downloading, installed, or error."
   []
-  (.getModelStatus voice-plugin))
+  (-> (.packState voice-plugin) (.then pack-result)))
 
 (defn download-models
   "Ask the Android shell to fetch the pinned Kokoro and Parakeet pack once."
   []
-  (.downloadModels voice-plugin))
+  (-> (.fetchPack voice-plugin) (.then pack-result)))
 
 (defn on-model-progress
-  "Subscribe `handler` to native download progress events."
+  "Subscribe `handler` to normalised download progress events."
   [handler]
-  (.addListener voice-plugin "modelProgress" handler))
+  (.addListener
+   voice-plugin
+   "packProgress"
+   (fn [raw]
+     (let [{:keys [status progress]} (modelpack/from-pack-state raw)]
+       (handler #js {:status status :progress progress})))))
 
 (defn speak
   "Speak `text` with the on-device Kokoro voice for `locale`. Android only."
@@ -76,4 +91,4 @@
 (defn update-widget
   "Push a coordinate-free snapshot to the home-screen widget."
   [snapshot]
-  (.updateSnapshot widget-plugin (clj->js snapshot)))
+  (.updateSnapshot voice-plugin (clj->js snapshot)))

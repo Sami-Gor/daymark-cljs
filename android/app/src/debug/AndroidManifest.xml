@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only instrumentation surface.
+
+  `WidgetPocHarnessActivity` pins, refreshes and benchmarks widget instances
+  through ADB because the launcher exposes no shell API. It must never ship:
+  this manifest is merged into debug builds only, and the release merged
+  manifest is asserted to be free of it by the Phase 1.1 verification.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <activity
+            android:name=".widget.cljs.WidgetPocHarnessActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+    </application>
+
+</manifest>

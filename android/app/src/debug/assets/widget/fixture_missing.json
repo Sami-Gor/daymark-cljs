@@ -1,0 +1,9 @@
+{
+ "now": 1797171172062,
+ "options": {
+  "width": 176,
+  "height": 124
+ },
+ "stats": "temperature,feels_like,humidity,wind,rain_probability,hourly,uv_index,sun",
+ "weather": null
+}

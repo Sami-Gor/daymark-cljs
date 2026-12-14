@@ -1,0 +1,14 @@
+# Phase 0D: removal. Pixel Launcher exposes the Remove target only while the
+# widget is being dragged, so the flow long-presses, then drags to the top.
+appId: com.google.android.apps.nexuslauncher
+---
+- runFlow: 00-home.yaml
+- longPressOn: "London"
+- waitForAnimationToEnd
+- swipe:
+    start: "50%, 40%"
+    end: "50%, 12%"
+    duration: 2000
+- tapOn: "Remove"
+- waitForAnimationToEnd
+- assertNotVisible: "London"

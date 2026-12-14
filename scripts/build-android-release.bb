@@ -63,6 +63,10 @@
 (shell "bb" "build:web")
 (shell "npx" "cap" "sync" "android")
 
+;; The asset pack's assets/ dir is gitignored apart from its .gitkeep; make sure it
+;; exists so :app:assetPackReleasePreBundleTask cannot fail on a fresh checkout.
+(fs/create-dirs "android/voice_models/src/main/assets")
+
 (let [epoch (str/trim (:out (shell {:out :string} "git" "log" "-1" "--format=%ct")))]
   (println "SOURCE_DATE_EPOCH=" epoch)
   (shell {:dir "android"

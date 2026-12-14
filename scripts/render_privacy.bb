@@ -2,9 +2,14 @@
 (ns render-privacy
   "Render the localized privacy pages from `daymark.privacy.policy`.
 
-   Writes `privacy/en.html`, `privacy/fr.html`, and `privacy/es.html` under
-   the directory passed as the first argument (default `dist/public`).
-   The pages link only to `/styles.css` and contain no scripts."
+   Writes the canonical pages `privacy/en.html`, `privacy/fr.html`, and
+   `privacy/es.html` under the directory passed as the first argument (default
+   `dist/public`). Also writes the legacy static aliases with the same content:
+   directory indexes `privacy/index.html`, `fr/privacy/index.html`, and
+   `es/privacy/index.html`, plus clean-URL files `privacy.html`,
+   `fr/privacy.html`, and `es/privacy.html` so Cloudflare Pages serves the
+   exact legacy paths directly with HTTP 200 instead of a trailing-slash
+   redirect. The pages link only to `/styles.css` and contain no scripts."
   (:require [babashka.classpath :as cp]
             [babashka.fs :as fs]
             [hiccup2.core :as h]))
@@ -83,14 +88,34 @@
              (for [section (:sections page)]
                (section->hiccup section))]]]))))
 
+(def alias-targets
+  "Legacy v2 URL aliases. Each page is written both as a directory index and as
+   a clean-URL `.html` file: Cloudflare Pages serves `/privacy` from
+   `privacy.html` with HTTP 200 (the directory index alone triggers a 308 to
+   `/privacy/`). All links in the page are root-relative, so the same HTML works
+   at each alias path."
+  {"en" ["privacy/index.html" "privacy.html"]
+   "fr" ["fr/privacy/index.html" "fr/privacy.html"]
+   "es" ["es/privacy/index.html" "es/privacy.html"]})
+
 (defn write-all!
-  "Write every locale under `root` (a `dist/public`-style directory)."
+  "Write every locale and its legacy alias under `root` (a `dist/public`-style directory)."
   [root]
   (let [dir (fs/file root "privacy")]
     (fs/create-dirs dir)
     (doseq [page policy/pages]
-      (spit (fs/file dir (str (:lang page) ".html")) (render-page page)))
-    (println "Rendered" (count policy/pages) "privacy pages to" (str dir))))
+      (let [locale (:lang page)
+            html (render-page page)
+            canonical (fs/file dir (str locale ".html"))
+            targets (get alias-targets locale)]
+        (when (empty? targets)
+          (throw (ex-info (str "No privacy alias target for locale " locale) {:locale locale})))
+        (spit canonical html)
+        (doseq [target targets]
+          (let [alias (fs/file root target)]
+            (fs/create-dirs (fs/parent alias))
+            (spit alias html)))))
+    (println "Rendered" (count policy/pages) "privacy pages and legacy aliases under" (str root))))
 
 (defn -main [& args]
   (write-all! (or (first args) "dist/public")))

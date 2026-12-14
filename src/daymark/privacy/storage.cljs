@@ -18,8 +18,17 @@
     (and (= k unit-key) (#{"c" "f"} v)) [k v]
     :else nil))
 
-(defn- browser-storage []
-  (when (exists? js/localStorage) js/localStorage))
+(defn- browser-storage
+  "The browser storage object, or nil.
+
+   Some strict browsers expose `localStorage` but throw a `SecurityError`
+   as soon as the property is read (blocked cookies/site data, sandboxed
+   frames). Reading it inside a try keeps boot alive: storage is simply
+   unavailable and nothing is written."
+  []
+  (try
+    (when (exists? js/localStorage) js/localStorage)
+    (catch :default _ nil)))
 
 (defn- read-allowed [k]
   (when-let [storage (browser-storage)]
@@ -49,7 +58,8 @@
 (defn browser-locale
   "Best locale from the browser language. Nothing is written."
   []
-  (let [lang (when (exists? js/navigator) (.-language js/navigator))]
+  (let [lang (some-> (when (exists? js/navigator) (.-language js/navigator))
+                     str/lower-case)]
     (cond
       (and (string? lang) (str/starts-with? lang "fr")) :fr
       (and (string? lang) (str/starts-with? lang "es")) :es

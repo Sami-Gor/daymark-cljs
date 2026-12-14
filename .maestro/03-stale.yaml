@@ -1,0 +1,7 @@
+# Phase 0D: stale state. Run after:
+#   adb shell am start -n io.github.sami_gor.daymark/.widget.cljs.WidgetPocHarnessActivity \
+#       --es action scenario --es value stale
+appId: com.google.android.apps.nexuslauncher
+---
+- runFlow: 00-home.yaml
+- assertVisible: "May be out of date · 11:12"

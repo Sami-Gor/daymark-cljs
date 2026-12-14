@@ -33,6 +33,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
+  // Only handle same-origin GET requests; let the browser deal with the rest
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
+    return;
+  }
+
   // Never cache live weather, air quality, or geocoding responses
   if (url.hostname.endsWith('open-meteo.com')) {
     return;
@@ -40,7 +45,9 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/index.html'))
+      fetch(event.request).catch(() =>
+        caches.match(event.request).then((cached) => cached || caches.match('/index.html'))
+      )
     );
     return;
   }

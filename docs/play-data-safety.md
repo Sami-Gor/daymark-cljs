@@ -1,6 +1,6 @@
 # Play Console Data Safety
 
-Answers below match the Daymark 3.0.0 codebase. They are the form responses for Google Play Console's Data Safety section. The public policy pages are `privacy/en.html`, `privacy/fr.html`, and `privacy/es.html`, rendered from `src/daymark/privacy/policy.cljc` into `dist/public/privacy/` by `bb build:web`.
+Answers below match the Daymark 3.0.0 codebase. They are the form responses for Google Play Console's Data Safety section. The public policy pages are `privacy/en.html`, `privacy/fr.html`, and `privacy/es.html`, plus the static aliases `privacy/index.html`, `fr/privacy/index.html`, and `es/privacy/index.html` (and clean-URL `privacy.html`, `fr/privacy.html`, `es/privacy.html`), rendered from `src/daymark/privacy/policy.cljc` into `dist/public/` by `bb build:web`. The canonical Play Console privacy policy URL is `https://daymark-weather.pages.dev/privacy/en` (served directly, without the `.html` 308 redirect); `/privacy`, `/fr/privacy`, and `/es/privacy` are preserved as static aliases.
 
 ## Data collection and sharing
 
@@ -50,7 +50,7 @@ Not collected.
 
 Browser storage is limited to `daymark.locale` (`en`, `fr`, or `es`) and `daymark.unit` (`c` or `f`).
 
-The home-screen widget keeps one coordinate-free snapshot in SharedPreferences named `daymark_widget_snapshot`: place label, formatted temperature, condition, day cue, timestamp, unit, and locale. It does not fetch weather.
+The home-screen widget keeps one coordinate-free snapshot in SharedPreferences named `daymark_widget_snapshot`: place label, formatted temperature, condition, day cue, timestamp, unit, and locale, plus coordinate-free readings (feels-like, humidity, wind, rain, UV, AQI, sunrise/sunset) and hourly slots. It does not fetch weather.
 
 `android:allowBackup="false"`. `backup_rules.xml` and `data_extraction_rules.xml` exclude `root`, `file`, `database`, `sharedpref`, and `external`, and they contain no `<include` rules. Cloud backup and device-to-device transfer are both excluded.
 
