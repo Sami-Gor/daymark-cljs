@@ -71,9 +71,12 @@
       :else :voice.error)))
 
 (defn- widget-snapshot
-  "Coordinate-free snapshot for the home-screen widget."
+  "Coordinate-free snapshot for the home-screen widget.
+
+   The rich builder carries the current readings and upcoming hourly slots, so
+   every widget size renders without waiting for a legacy v2.5 payload."
   [db]
-  (widget/build-widget-snapshot
+  (widget/build-rich-widget-snapshot
    {:place-label (place-label db)
     :forecast (:forecast db)
     :locale (:locale db)

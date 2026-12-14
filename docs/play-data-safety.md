@@ -50,7 +50,7 @@ Not collected.
 
 Browser storage is limited to `daymark.locale` (`en`, `fr`, or `es`) and `daymark.unit` (`c` or `f`).
 
-The home-screen widget keeps one coordinate-free snapshot in SharedPreferences named `daymark_widget_snapshot`: place label, formatted temperature, condition, day cue, timestamp, unit, and locale. It does not fetch weather.
+The home-screen widget keeps one coordinate-free snapshot in SharedPreferences named `daymark_widget_snapshot`: place label, formatted temperature, condition, day cue, timestamp, unit, and locale, plus coordinate-free readings (feels-like, humidity, wind, rain, UV, AQI, sunrise/sunset) and hourly slots. It does not fetch weather.
 
 `android:allowBackup="false"`. `backup_rules.xml` and `data_extraction_rules.xml` exclude `root`, `file`, `database`, `sharedpref`, and `external`, and they contain no `<include` rules. Cloud backup and device-to-device transfer are both excluded.
 

@@ -126,7 +126,7 @@ The home-screen widget is Android-only and coordinate-free by construction.
 
 - Provider `CljsWidgetProvider`, layout `widget_weather.xml`, minimum 110×110 dp, 2×2 target, resizable, `updatePeriodMillis="0"` — the widget never polls. Layout, formatting and freshness are decided by `daymark.widget.core` on Rhino; the receiver only binds `RemoteViews`.
 - The app pushes a snapshot through the single `DaymarkVoice` plugin. Allowed fields are `placeLabel`, `tempFormatted`, `conditionLabel`, `dayCue`, `updatedAtIso`, `unit` and `locale`; `daymark.voice.widget` drops everything else and the plugin still rejects `lat`, `lon`, `latitude` and `longitude`.
-- One snapshot lives in SharedPreferences under `daymark_widget_snapshot`. The Rhino provider reads it directly, falling back to the released v2.5 `daymark_widget_data` → `weather` contract for installs that have not pushed a v3 snapshot. Freshness reads "Updated HH:mm", and "May be out of date · HH:mm" after three hours.
+- One snapshot lives in SharedPreferences under `daymark_widget_snapshot` as typed JSON: the seven display fields plus coordinate-free readings (feels-like, humidity, wind, rain, UV, AQI, sunrise/sunset) and up to eight hourly slots. The Rhino provider reads it directly, falling back to the released v2.5 `daymark_widget_data` → `weather` contract for installs that have not pushed a v3 snapshot. Freshness reads "Updated HH:mm", and "May be out of date · HH:mm" after three hours.
 - Per-instance statistics are configured through `WidgetConfigureActivity`, stored under `daymark_widgets`; saving never fetches weather.
 - A tap opens `MainActivity`. The widget does not call Open-Meteo and does not request location.
 

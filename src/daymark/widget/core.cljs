@@ -215,33 +215,98 @@
   [weather]
   (and (map? weather) (contains? weather :placeLabel)))
 
+(def ^:private rich-marker-keys
+  "Readings only the rich snapshot carries.
+
+   `daymark.voice.widget/build-rich-widget-snapshot` always writes these keys
+   (nil when a reading is unavailable); `build-widget-snapshot` never does. A
+   single stray field on a slim snapshot — the fixture's stale `:temperatureC`,
+   for instance — must not switch the widget to the rich rendering."
+  [:temperatureC :feelsLikeC :humidity :windKmh :uvIndex :aqi :weatherCode
+   :sunrise :hourly])
+
+(defn- rich-snapshot?
+  "True when `weather` is the rich v3.0 snapshot rather than the slim one.
+
+   Two markers are required so one field dropped in transit (or one legacy
+   field left behind) cannot flip the rendering path. Keys are checked rather
+   than values because an unavailable reading rides along as `null`."
+  [weather]
+  (and (snapshot-input? weather)
+       (>= (count (filter #(contains? weather %) rich-marker-keys)) 2)))
+
+(def ^:private rich-stat-keys
+  "Rich snapshot readings copied straight onto the view model's weather map."
+  [:temperatureC :feelsLikeC :humidity :windKmh :windDirectionDegrees
+   :rainProbability :rainfallMm :uvIndex :aqi :aqiLabel :pressureHpa
+   :visibilityKm :weatherCode :sunrise :sunset])
+
+(defn- number-or-nil [value]
+  (when (finite? value) value))
+
+(defn- string-or-nil [value]
+  (when (string? value) value))
+
+(defn- snapshot-hourly
+  "Normalise snapshot hourly slots to the v2.5 `:hourly` row shape.
+
+   Accepts the stored camelCase slot keys and the decoder's kebab-case ones, so
+   a snapshot written by an older app build still renders."
+  [hourly]
+  (->> (if (sequential? hourly) hourly [])
+       (filter map?)
+       (keep (fn [slot]
+               (let [time (string-or-nil (:time slot))]
+                 (when time
+                   {:time time
+                    :temperatureC (number-or-nil (if (contains? slot :temperatureC)
+                                                   (:temperatureC slot)
+                                                   (:temperature slot)))
+                    :precipitationProbability
+                    (number-or-nil (if (contains? slot :precipitationProbability)
+                                     (:precipitationProbability slot)
+                                     (:precipitation-probability slot)))}))))
+       vec))
+
 (defn- parse-iso-ms [value]
   (when (string? value)
     (let [ms (.parse js/Date value)]
       (when (finite? ms) ms))))
 
 (defn- snapshot->weather
-  "Adapt the canonical v3.0 widget snapshot to the view model's field names."
+  "Adapt a v3.0 widget snapshot to the view model's field names.
+
+   The slim snapshot maps the seven display strings only. The rich snapshot also
+   maps its statistics and hourly slots, which are exactly the v2.5 weather map's
+   fields. Only named, coordinate-free keys are copied."
   [snapshot]
-  (let [unit (:unit snapshot)]
-    {:placeName (:placeLabel snapshot)
-     :condition (:conditionLabel snapshot)
-     :dayCue (:dayCue snapshot)
-     :temperatureFormatted (:tempFormatted snapshot)
-     :fetchedAt (parse-iso-ms (:updatedAtIso snapshot))
-     :unit (case unit
-             "f" "fahrenheit"
-             "c" "celsius"
-             unit)}))
+  (let [unit (:unit snapshot)
+        base {:placeName (:placeLabel snapshot)
+              :condition (:conditionLabel snapshot)
+              :dayCue (:dayCue snapshot)
+              :temperatureFormatted (:tempFormatted snapshot)
+              :fetchedAt (parse-iso-ms (:updatedAtIso snapshot))
+              :unit (case unit
+                      "f" "fahrenheit"
+                      "c" "celsius"
+                      unit)}]
+    (if (rich-snapshot? snapshot)
+      (merge base
+             (select-keys snapshot rich-stat-keys)
+             {:hourly (snapshot-hourly (:hourly snapshot))})
+      base)))
 
 (defn render-model
   "Build the widget view model from a decoded snapshot map.
 
-   Accepts either the canonical v3.0 snapshot produced by
-   `daymark.voice.widget/build-widget-snapshot` or the older v2.5 decoded
-   forecast map used by the parity fixtures."
+   Accepts the canonical v3.0 snapshots produced by
+   `daymark.voice.widget/build-widget-snapshot` (slim, temperature only) and
+   `daymark.voice.widget/build-rich-widget-snapshot` (slim plus statistics and
+   hourly slots), or the older v2.5 decoded forecast map used by the parity
+   fixtures. The rich snapshot renders exactly like the v2.5 map."
   [{:keys [weather options stats now]}]
   (let [snapshot? (snapshot-input? weather)
+        rich? (rich-snapshot? weather)
         weather (if snapshot? (snapshot->weather weather) weather)
         has-weather? (some? weather)
         width (long (or (:width options) 0))
@@ -249,7 +314,9 @@
         cap (capacity width height)
         compact? (= 2 cap)
         narrow? (and (pos? width) (< width 300))
-        chosen (if snapshot? ["temperature"] (parse-stats stats))
+        chosen (if (and snapshot? (not rich?))
+                 ["temperature"]
+                 (parse-stats stats))
         unit (:unit weather)
         place-text (let [p (some-> (:placeName weather) string/trim)]
                      (if (and p (seq p)) p ""))
