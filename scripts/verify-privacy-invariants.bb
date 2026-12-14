@@ -1,6 +1,7 @@
 #!/usr/bin/env bb
 (ns verify-privacy-invariants
   (:require [babashka.fs :as fs]
+            [babashka.process :refer [shell]]
             [clojure.string :as str]))
 
 (def errors (atom []))
@@ -144,13 +145,44 @@
 (when-not (str/includes? (slurp "assets/public/_headers") "frame-ancestors 'none'")
   (fail! "SECURITY VIOLATION: assets/public/_headers is missing CSP directive frame-ancestors 'none'"))
 (check-csp "assets/public/index.html")
-(doseq [path ["assets/public/privacy/en.html"
-              "assets/public/privacy/fr.html"
-              "assets/public/privacy/es.html"]]
-  (check-csp path))
+
+(def privacy-headings
+  {"en" "Privacy"
+   "fr" "Confidentialité"
+   "es" "Privacidad"})
+
+(defn- check-rendered-privacy [path locale]
+  (check-csp path)
+  (when (fs/exists? path)
+    (let [html (slurp path)
+          html-lower (str/lower-case html)]
+      (when-not (str/includes? html (str "lang=\"" locale "\""))
+        (fail! (str "PRIVACY VIOLATION: " path " is not lang=\"" locale "\"")))
+      (when-not (str/includes? html (str "<h1>" (privacy-headings locale) "</h1>"))
+        (fail! (str "PRIVACY VIOLATION: " path " is missing its heading")))
+      (doseq [needle ["Open-Meteo" "daymark.locale" "daymark.unit"
+                      "/privacy/en.html" "/privacy/fr.html" "/privacy/es.html"
+                      "href=\"/styles.css\""]]
+        (when-not (str/includes? html needle)
+          (fail! (str "PRIVACY VIOLATION: " path " is missing " needle))))
+      (when (or (str/includes? html-lower "<script")
+                (str/includes? html-lower "onclick=")
+                (str/includes? html-lower "javascript:"))
+        (fail! (str "SECURITY VIOLATION: " path " contains an inline script or handler"))))))
+
+(let [dir (str (fs/create-temp-dir {:prefix "daymark-privacy-"}))]
+  (try
+    (let [{:keys [exit err]} (shell {:continue true :out :string :err :string}
+                                    "bb" "scripts/render_privacy.bb" dir)]
+      (if-not (zero? exit)
+        (fail! (str "PRIVACY VIOLATION: privacy renderer failed: " err))
+        (doseq [locale ["en" "fr" "es"]]
+          (check-rendered-privacy (str dir "/privacy/" locale ".html") locale))))
+    (finally
+      (fs/delete-tree dir))))
 
 ;; 4. Speech APIs, trackers, cookies, and storage boundaries.
-(doseq [file (concat (fs/glob "src" "**/*.{cljs,clj,js,ts}")
+(doseq [file (concat (fs/glob "src" "**/*.{cljs,cljc,clj,js,ts}")
                      (when (fs/exists? "android/app/src/main/java")
                        (fs/glob "android/app/src/main/java" "**/*.{java,kt}")))]
   (scan-file file))

@@ -1,0 +1,2 @@
+android/**/res/** linguist-vendored=true
+assets/public/fonts/** linguist-vendored=true

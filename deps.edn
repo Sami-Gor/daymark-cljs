@@ -4,12 +4,19 @@
         reagent/reagent {:mvn/version "1.2.0"}
         re-frame/re-frame {:mvn/version "1.4.3"}
         metosin/malli {:mvn/version "0.16.4"}
-        metosin/reitit-frontend {:mvn/version "0.7.2"}}
+        metosin/reitit-frontend {:mvn/version "0.7.2"}
+        garden/garden {:mvn/version "1.3.10"}}
  :aliases
- {:dev {:extra-paths ["test"]
+ {  :dev {:extra-paths ["test"]
         :extra-deps {thheller/shadow-cljs {:mvn/version "2.28.18"}
-                     binaryage/devtools {:mvn/version "1.0.7"}}}
+                     binaryage/devtools {:mvn/version "1.0.7"}
+                     org.clojure/test.check {:mvn/version "1.1.1"}}}
   :test {:extra-paths ["test"]
          :extra-deps {lambdaisland/kaocha {:mvn/version "1.91.1392"}
                       lambdaisland/kaocha-cljs2 {:mvn/version "0.1.128"}}}
-  :maestro {:extra-deps {io.github.babashka/process {:mvn/version "0.5.22"}}}}}
+  :maestro {:extra-deps {io.github.babashka/process {:mvn/version "0.5.22"}}}
+  ;; Garden only. Android CSS generation must not resolve ClojureScript,
+  ;; Reagent, re-frame, Malli, or Reitit.
+  :css {:replace-paths ["src"]
+        :replace-deps {org.clojure/clojure {:mvn/version "1.12.0"}
+                       garden/garden {:mvn/version "1.3.10"}}}}}
