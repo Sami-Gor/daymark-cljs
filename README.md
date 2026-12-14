@@ -124,9 +124,10 @@ Device-location fixes are shown under a generic localized label (`Your area`, `V
 
 The home-screen widget is Android-only and coordinate-free by construction.
 
-- Provider `DaymarkWidgetProvider`, layout `daymark_widget.xml`, minimum 180×80 dp, resizable, `updatePeriodMillis="0"` — the widget never polls.
+- Provider `CljsWidgetProvider`, layout `widget_weather.xml`, minimum 110×110 dp, 2×2 target, resizable, `updatePeriodMillis="0"` — the widget never polls. Layout, formatting and freshness are decided by `daymark.widget.core` on Rhino; the receiver only binds `RemoteViews`.
 - The app pushes a snapshot through the single `DaymarkVoice` plugin. Allowed fields are `placeLabel`, `tempFormatted`, `conditionLabel`, `dayCue`, `updatedAtIso`, `unit` and `locale`; `daymark.voice.widget` drops everything else and the plugin still rejects `lat`, `lon`, `latitude` and `longitude`.
-- One snapshot lives in SharedPreferences under `daymark_widget_snapshot`. Freshness reads "Updated HH:mm", and "Out of date · HH:mm" after three hours.
+- One snapshot lives in SharedPreferences under `daymark_widget_snapshot`. The Rhino provider reads it directly, falling back to the released v2.5 `daymark_widget_data` → `weather` contract for installs that have not pushed a v3 snapshot. Freshness reads "Updated HH:mm", and "May be out of date · HH:mm" after three hours.
+- Per-instance statistics are configured through `WidgetConfigureActivity`, stored under `daymark_widgets`; saving never fetches weather.
 - A tap opens `MainActivity`. The widget does not call Open-Meteo and does not request location.
 
 ## PWA / offline behaviour
@@ -179,13 +180,17 @@ Output lands in `dist/public` — deploy it to any static host. `assets/public/_
 
 The Android build wraps the same web bundle in a Capacitor 8 shell (`android/`) with the native `DaymarkVoice` plugin and the coordinate-free widget. Native voice libraries are `arm64-v8a` only.
 
-The native layer is deliberately thin — four files, and every one of them exists because a WebView cannot reach the API:
+The native layer is deliberately thin — every file exists because a WebView cannot reach the API:
 
 | File | Why it is native |
 | --- | --- |
 | `MainActivity.java` | Capacitor's `BridgeActivity`; registers the one plugin |
 | `voice/DaymarkVoicePlugin.kt` | Play Asset Delivery requests, `AudioTrack` playback, `AudioRecord` capture, sherpa-onnx reflection, SharedPreferences snapshot write |
-| `widget/DaymarkWidgetProvider.kt` | `AppWidgetProvider` + `RemoteViews`, which Android requires for a home-screen widget |
+| `widget/cljs/CljsWidgetProvider.kt` | `AppWidgetProvider` + `RemoteViews`, which Android requires for a home-screen widget |
+| `widget/cljs/CljsWidgetEngine.kt` | Compiles and runs the ClojureScript decision bundle on Rhino |
+| `widget/cljs/WidgetConfigureActivity.kt` | Per-widget statistics configuration UI |
+| `widget/cljs/WidgetConfigStore.kt` | Per-widget statistics preferences |
+| `widget/cljs/WidgetSnapshotStore.kt` | Reads the coordinate-free snapshot written by the voice plugin |
 | `tts/KokoroLocalTtsEngine.kt` | `external` declarations for `libkokoro_jni.so`; the FQN is part of the .so's symbol names |
 
 Forecast wording, intent matching, download-state mapping, snapshot filtering and staleness thresholds all live in ClojureScript.

@@ -44,6 +44,8 @@ class CljsWidgetProvider : AppWidgetProvider() {
         if (ids(context).isEmpty()) {
             context.getSharedPreferences(WidgetSnapshotStore.PREFS, Context.MODE_PRIVATE)
                 .edit().remove(WidgetSnapshotStore.KEY).apply()
+            context.getSharedPreferences(WidgetSnapshotStore.SNAPSHOT_PREFS, Context.MODE_PRIVATE)
+                .edit().clear().apply()
         }
     }
 
