@@ -37,7 +37,10 @@ jobs:
         run: bb check:version
       - name: Generated CSS matches the commit
         run: bb check:css
-      - run: npx playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          npx playwright install --with-deps chromium
       - name: Enforce privacy and security invariants
         run: bb check:privacy
       - name: Verify voice-model pins
