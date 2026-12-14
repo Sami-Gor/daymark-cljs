@@ -223,6 +223,14 @@ bb test:e2e:pwa   # ClojureScript Playwright tests against the production bundle
 bb check:size     # raw, gzip and brotli sizes
 ```
 
+The Android widget has emulator-free screenshot regression tests:
+
+```bash
+cd android
+./gradlew :app:verifyRoborazziDebug   # compare against src/test/screenshots/*.png
+./gradlew :app:recordRoborazziDebug   # re-record after an intentional widget change
+```
+
 The unit suite covers the coordinate grid, storage boundary, weather schemas and domain logic, voice intent and narration, widget snapshots, i18n key parity, and generative checks for the grid, the Malli boundary, and voice snapshots. The Playwright suite is ClojureScript in `test/daymark/e2e/` and runs against a production build with Open-Meteo traffic mocked. Android flows under `flows/android/` are Maestro scripts and are run on a device rather than in CI.
 
 ## Security
