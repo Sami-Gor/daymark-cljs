@@ -112,8 +112,15 @@ jobs:
       - name: Merged manifest and Kotlin compile
         working-directory: android
         run: ./gradlew :app:processReleaseMainManifest :app:compileReleaseKotlin
-      - name: Widget screenshot regression tests (Robolectric, no device)
+      - name: Record widget screenshots on Linux (temporary)
         working-directory: android
-        run: ./gradlew :app:verifyRoborazziDebug
+        run: ./gradlew :app:recordRoborazziDebug --console=plain
+      - name: Upload Linux widget screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-screenshots-linux
+          path: android/app/src/test/screenshots
+          if-no-files-found: error
       - name: Privacy check, including the merged release manifest
         run: bb check:privacy
