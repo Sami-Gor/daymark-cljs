@@ -1,5 +1,9 @@
 # Phase 1 — production implementation and verification
 
+> **Historical (Phase 1).** This report captures the pre-cutover state. Current `main` registers
+> only `CljsWidgetProvider`; `DaymarkWidgetProvider` and the `:widget-es6` measurement build have
+> been removed. The two-provider and ES6 notes below are retained as historical evidence.
+
 **Branch:** `poc/widget-phase0` (base `fd2dc24`, uncommitted)
 **Date:** 2026-12-13
 **Scope:** Rhino retained; ES5 bundle; frozen Phase 0 visual specification as the rendering authority.
@@ -153,8 +157,7 @@ comfortably inside 1 000 ms.
    behaviour and was not "fixed", per the frozen baseline.
 5. **Test surface ships in the build.** `WidgetPocHarnessActivity` and the `scenario` preference are
    present in the release artefact. They must be gated or removed before store distribution.
-6. **Two widget providers are registered.** The existing v3.0 placeholder widget is untouched; the
-   ClojureScript widget is additive. Cutting over is a separate, approved step.
+6. **Two widget providers were registered at this phase.** The existing v3.0 placeholder widget was untouched then; the ClojureScript widget was additive. The legacy provider was retired later, leaving `CljsWidgetProvider` as the sole provider.
 
 ---
 

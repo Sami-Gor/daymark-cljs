@@ -1,5 +1,9 @@
 # Phase 0 — Architecture proof of concept: evidence
 
+> **Historical Phase 0 evidence.** The measurements and bundle sizes below describe the
+> proof-of-concept bundle. The current shipped widget asset is 127,998 B; use
+> `docs/widget/SPEC.md` and the current source for present-day behavior.
+
 **Branch:** `poc/widget-phase0` (created from `origin/main` = `fd2dc24`, uncommitted)
 **Rollback point:** `main` @ `fd2dc24fe6c6aef1345d43a76cd34de312e6a105`
 **Date:** 2026-12-13

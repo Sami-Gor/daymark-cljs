@@ -8,7 +8,7 @@
 Daymark (`Sami-Gor/daymark`) is a privacy-first weather PWA and Capacitor Android app built around zero backend, zero telemetry, on-device coordinate grid rounding, and on-device Android speech/narration. To optimize for multi-year solo-maintainer longevity and reduced base install size without dropping features or relaxing privacy controls, Daymark is being rebuilt in a clean repository.
 
 ## Decisions
-- **D1 — Voice model delivery:** Use Play Asset Delivery (`:voice_models`, `deliveryType = "on-demand"`) so the base Android APK/AAB stays lean (~15–30 MB), while Kokoro and Parakeet TDT 0.6B models download once on explicit user opt-in and execute 100% on-device afterward.
+- **D1 — Voice model delivery:** Use Play Asset Delivery (`:voice_models`, `deliveryType = "on-demand"`) so the base Android APK/AAB stays lean (target ~15–30 MB; Android package measurements remain pending in `docs/size-comparison.md`), while Kokoro and Parakeet TDT 0.6B models download once on explicit user opt-in and execute 100% on-device afterward.
 - **D2 — ABI support:** Target `arm64-v8a` only for native voice libraries (`libkokoro_jni.so` and `sherpa-onnx`), documented explicitly.
 - **D3 — Platform posture:** Android-primary for full voice + widget capability; Web/PWA remains a lean, installable, offline-shell weather client with zero speech controls or browser speech APIs.
 - **D4 — State management:** Use Re-frame + Reagent compiled with `shadow-cljs` (`:advanced` optimization).

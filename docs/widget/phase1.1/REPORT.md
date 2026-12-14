@@ -1,5 +1,9 @@
 # Phase 1.1 — widget harness release hardening
 
+> **Historical (Phase 1.1).** The legacy `DaymarkWidgetProvider` was retired after this phase;
+> current `main` registers only `CljsWidgetProvider`. References to the old provider below are
+> retained as historical evidence.
+
 **Branch:** `fix/widget-harness-release-hardening` (start commit `fd2dc24`, uncommitted)
 **Date:** 2026-12-14
 **Result:** the harness, its fixtures and the scenario preference are absent from the release
@@ -162,7 +166,7 @@ release checklist.
 * The inherited landscape-minimum capacity rule (tiers 8/12 unreachable at most footprints) is
   preserved deliberately.
 * Widget removal remains manual.
-* Two widget providers remain registered; cutover is a separate approval.
+* At this phase, two widget providers remained registered; the legacy provider was retired later, leaving `CljsWidgetProvider` as the sole provider.
 
 ---
 

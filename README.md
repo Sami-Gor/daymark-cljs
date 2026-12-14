@@ -15,7 +15,7 @@ A calm, privacy-conscious weather app for the web (PWA) and Android. Current con
 **Latest:** [v3.0.0](https://github.com/Sami-Gor/daymark-cljs/releases/tag/v3.0.0) — the ClojureScript rewrite, `versionName 3.0.0` / `versionCode 6`.
 **Source:** https://github.com/Sami-Gor/daymark-cljs · **Previous tree:** https://github.com/Sami-Gor/daymark
 
-**Live app:** none for this repository yet. This tree is not deployed; `https://daymark-weather.pages.dev` still serves the previous React build from [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark). Run this one locally with `bb dev` (port 5173) or build it with `bb build:web` into `dist/public`.
+**Live app:** [https://daymark-weather.pages.dev/](https://daymark-weather.pages.dev/) — the ClojureScript 3.0.0 PWA. The hosted build currently lags `main`: it was last deployed from `0bd573e`; rebuild and redeploy to pick up newer commits. Run it locally with `bb dev` (port 5173) or build `dist/public` with `bb build:web`.
 
 [![Daymark on desktop and mobile](docs/images/daymark-hero.jpg)](docs/images/daymark-desktop.png)
 
@@ -125,14 +125,14 @@ Device-location fixes are shown under a generic localized label (`Your area`, `V
 The home-screen widget is Android-only and coordinate-free by construction.
 
 - Provider `CljsWidgetProvider`, layout `widget_weather.xml`, minimum 110×110 dp, 2×2 target, resizable, `updatePeriodMillis="0"` — the widget never polls. Layout, formatting and freshness are decided by `daymark.widget.core` on Rhino; the receiver only binds `RemoteViews`.
-- The app pushes a snapshot through the single `DaymarkVoice` plugin. Allowed fields are `placeLabel`, `tempFormatted`, `conditionLabel`, `dayCue`, `updatedAtIso`, `unit` and `locale`; `daymark.voice.widget` drops everything else and the plugin still rejects `lat`, `lon`, `latitude` and `longitude`.
+- The app pushes a snapshot through the single `DaymarkVoice` plugin. The slim v3 snapshot carries seven display fields (`placeLabel`, `tempFormatted`, `conditionLabel`, `dayCue`, `updatedAtIso`, `unit`, `locale`); the rich snapshot used by the app adds coordinate-free readings and hourly slots. `daymark.voice.widget` drops anything outside the allowed set, and the plugin still rejects `lat`, `lon`, `latitude` and `longitude`.
 - One snapshot lives in SharedPreferences under `daymark_widget_snapshot` as typed JSON: the seven display fields plus coordinate-free readings (feels-like, humidity, wind, rain, UV, AQI, sunrise/sunset) and up to eight hourly slots. The Rhino provider reads it directly, falling back to the released v2.5 `daymark_widget_data` → `weather` contract for installs that have not pushed a v3 snapshot. Freshness reads "Updated HH:mm", and "May be out of date · HH:mm" after three hours.
 - Per-instance statistics are configured through `WidgetConfigureActivity`, stored under `daymark_widgets`; saving never fetches weather.
 - A tap opens `MainActivity`. The widget does not call Open-Meteo and does not request location.
 
 ## PWA / offline behaviour
 
-Daymark installs as a standalone app (manifest and icons included). A minimal service worker caches the **app shell only** — HTML, hashed JS/CSS and fonts — so the app opens offline. Live weather always comes from the network: Open-Meteo responses are never cached, and a cold network shows a friendly error with retry rather than stale data. Updates follow network-first navigation with a versioned cache, so users are never trapped on an old build.
+Daymark installs as a standalone app (manifest and icons included). A minimal service worker caches the **app shell only** — HTML, the stable `/js/main.js` and `/styles.css` entries, self-hosted fonts and privacy pages — under a versioned cache (`daymark-shell-v3.0.0`), so the app opens offline. Live weather always comes from the network: Open-Meteo responses are never cached, and a cold network shows a friendly error with retry rather than stale data. Updates follow network-first navigation with a versioned cache, so users are never trapped on an old build.
 
 ## Architecture
 
@@ -161,12 +161,15 @@ Privacy is a module, not a habit: [`src/daymark/privacy/grid.cljs`](src/daymark/
 Requires JDK 21, Clojure CLI 1.12, Babashka 1.4 and Node.js 24. Set `JAVA_HOME` and `ANDROID_HOME`; `android/local.properties` is gitignored and should point `sdk.dir` at the SDK on a release machine.
 
 ```bash
+npm ci            # install shadow-cljs, Capacitor and Playwright
 bb dev            # shadow-cljs watch on port 5173
 bb test:unit      # grid, weather, i18n, voice and widget tests
 bb test:e2e:pwa   # production bundle, then the ClojureScript Playwright suite
 ```
 
-`version.edn` is the only version to edit. `bb sync:version` copies it into `package.json`, Gradle, the service-worker cache name and the shadow-cljs default, and `bb check:version` fails if those copies drift.
+For Android work, run `npx cap sync android` after `bb build:web` (or use `bb build:android`, which syncs automatically).
+
+`version.edn` is the only version to edit. `bb sync:version` copies it into `package.json`, Gradle, the service-worker cache name, the shadow-cljs default and `src/daymark/version.cljs`, and `bb check:version` fails if those copies drift.
 
 ## Build
 
@@ -200,7 +203,17 @@ bb build:android  # signed release AAB; see android/keystore.properties.example
 bb release        # version, privacy, models, tests, PWA, Playwright, AAB, size
 ```
 
-`bb release` is the single release command. Package `io.github.sami_gor.daymark`, prepared as `3.0.0` / `versionCode 6`; the Play listing currently serves the previous tree's 2.5.0 build, and this repository's 3.0.0 release has no store binary attached.
+For a signed Play upload bundle with the local upload keystore, `scripts/build-signed-aab.sh` stages the key, prompts for its password (never echoing it), builds `:app:bundleRelease`, verifies the AAB with `jarsigner`, and removes the temporary `android/keystore.properties` on exit. It expects the web assets to be built and synced first:
+
+```bash
+bb build:web
+npx cap sync android
+./scripts/build-signed-aab.sh
+```
+
+Override the keystore path with `DAYMARK_KEYSTORE_SRC`, and use `DAYMARK_KEYSTORE_PASSWORD` for non-interactive runs. Never commit the keystore or the properties file.
+
+`bb release` is the single release command. Package `io.github.sami_gor.daymark`, prepared as `3.0.0` / `versionCode 6`; Play currently serves the previous tree's 2.5.0 build while 3.0.0 (versionCode 6) is submitted to Production and will roll out after review. This repository's 3.0.0 GitHub release has no store binary attached.
 
 To exercise the on-demand voice pack without Play, build the bundle and install it with bundletool in local-testing mode:
 
@@ -217,6 +230,7 @@ bundletool install-apks --apks=daymark.apks
 ```bash
 bb check:privacy  # manifests, CSP, speech APIs, storage boundary
 bb check:version  # version.edn drift across package.json, Gradle, service worker
+bb check:css      # generated styles.css matches assets/public
 bb check:models   # Kokoro and Parakeet allow-list and SHA-256 pins
 bb test:unit      # ClojureScript unit tests on the shadow-cljs :node-test target
 bb test:e2e:pwa   # ClojureScript Playwright tests against the production bundle
@@ -258,7 +272,7 @@ android/
 docs/                  ADR, Play data safety, size comparison
 flows/                 Maestro scripts for Android
 test/                  ClojureScript unit tests
-scripts/               Babashka build and verification scripts
+scripts/               Babashka and shell build/verification scripts
 ```
 
 ## Documentation
@@ -271,11 +285,11 @@ scripts/               Babashka build and verification scripts
 
 ## Releases & what's next
 
-**v3.0.0 — ClojureScript rewrite.** Published on this repository as a source release with no store binary attached: the rewrite keeps every original feature and the same privacy guarantees in a smaller, easier-to-maintain codebase. The Android build is prepared as `versionCode 6`, but the Play listing still serves the previous tree's 2.5.0 build, and no web deployment of this tree exists yet.
+**v3.0.0 — ClojureScript rewrite.** Published on this repository as a source release with no store binary attached: the rewrite keeps every original feature and the same privacy guarantees in a smaller, easier-to-maintain codebase. 3.0.0 (`versionCode 6`) has been submitted to Play Production and will roll out after review; Play currently serves the previous tree's 2.5.0 build. The web build is deployed at [https://daymark-weather.pages.dev/](https://daymark-weather.pages.dev/).
 
 ## Known limitations
 
-- **No hosted deployment of this tree.** The PWA runs locally (`bb dev`, or `dist/public` on any static host). `https://daymark-weather.pages.dev` is the previous React build.
+- **Hosted deployment follows `main` manually.** The PWA is live at [https://daymark-weather.pages.dev/](https://daymark-weather.pages.dev/); the currently deployed build is from `0bd573e`, so newer `main` commits need a rebuild and redeploy.
 - **Android only for voice and the widget.** The web/PWA bundle has no speech controls and does not invoke browser speech APIs; there is no browser widget.
 - **The voice pack is a download.** Hear today and Ask Daymark stay disabled until the on-demand asset pack is installed, and a sideloaded APK without Play cannot fetch it.
 - **`arm64-v8a` only** for the native voice libraries, so voice is unavailable on 32-bit and x86 devices.
@@ -306,6 +320,7 @@ Issues and pull requests are welcome.
 
   ```bash
   bb check:version
+  bb check:css
   bb check:privacy
   bb check:models
   bb test:unit
