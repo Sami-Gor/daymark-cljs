@@ -1,0 +1,108 @@
+{
+  "phase": "1.1",
+  "purpose": "widget harness must not ship in release artefacts",
+  "base": {
+    "requested": "origin/main @ 2283dc2 (PR #14)",
+    "actual_origin_main": "2283dc2",
+    "origin_main_contains_harness": false,
+    "origin_main_widget_files": [
+      "android/app/src/main/java/io/github/sami_gor/daymark/widget/DaymarkWidgetProvider.kt"
+    ],
+    "origin_main_source_sets": [
+      "main"
+    ],
+    "branch_created": "fix/widget-harness-release-hardening",
+    "branch_start_commit": "fd2dc24",
+    "reason": "PR #14 shipped the thin Android shell and dropped verification harnesses; the CLJS widget harness exists only in the Phase 1 work, which is uncommitted on this branch"
+  },
+  "changes": [
+    "moved WidgetPocHarnessActivity.kt from src/main to src/debug",
+    "added src/debug/AndroidManifest.xml declaring the harness activity",
+    "removed the harness <activity> from src/main/AndroidManifest.xml",
+    "moved fixture_live/stale/missing.json from src/main/assets/widget to src/debug/assets/widget",
+    "gated scenario resolution behind BuildConfig.DEBUG in CljsWidgetProvider",
+    "enabled buildFeatures.buildConfig",
+    "removed the package-wide keep rule so the harness and scenario constants can be shrunk",
+    "pointed CljsWidgetBundleTest at the debug fixture directory",
+    "made .maestro/01-widget-display.yaml footprint-independent"
+  ],
+  "release_artefact_verification": {
+    "apk_manifest_harness_hits": 0,
+    "apk_dex_harness_hits": 0,
+    "apk_dex_fixture_hits": 0,
+    "apk_dex_scenario_string_hits": 0,
+    "apk_asset_fixture_files": 0,
+    "aab_manifest_harness_hits": 0,
+    "aab_dex_harness_hits": 0,
+    "aab_dex_fixture_hits": 0,
+    "aab_dex_scenario_string_hits": 0,
+    "aab_asset_fixture_files": 0
+  },
+  "debug_artefact_control": {
+    "merged_manifest_harness_hits": 2,
+    "apk_dex_harness_hits": 3,
+    "apk_asset_fixture_files": 3
+  },
+  "device_verification": {
+    "release_installs": true,
+    "harness_start_attempt": "Error type 3: Activity class ... does not exist",
+    "release_widget_render": "widget id 5 rendered after upgrade from the debug build",
+    "release_warm_ms": [
+      53,
+      33,
+      33,
+      21
+    ],
+    "release_cold_ms": [
+      280,
+      231,
+      276
+    ],
+    "release_cold_compile_ms": [
+      153,
+      143,
+      147
+    ]
+  },
+  "sizes_bytes": {
+    "debug_apk": 8775179,
+    "release_apk": 2408565,
+    "release_aab": 3163375,
+    "release_apk_phase1_before": 2413140,
+    "release_aab_phase1_before": 3168655,
+    "release_apk_delta": -4575,
+    "release_aab_delta": -5280
+  },
+  "tests": {
+    "cljs_unit": "34 tests / 383 assertions, 0 failures",
+    "jvm_rhino": "7 tests, 0 failures",
+    "maestro": {
+      "01-widget-display": "pass",
+      "02-tap-to-open": "pass",
+      "03-stale": "pass",
+      "04-config-activity": "pass",
+      "05-resize-tiers": "pass \u2014 run against a real 4x5 launcher footprint (368x330dp, capacity 8); injection removed from the flow"
+    }
+  },
+  "integration": {
+    "base_origin_main": "2283dc2",
+    "base_is_ancestor": true,
+    "method": "forward merge of origin/main into the widget branch",
+    "commits_rewritten": 0,
+    "conflicts": [
+      {
+        "file": "android/app/build.gradle",
+        "resolution": "keep main's removal of asset-delivery-ktx and instrumented-test deps; keep rhino + junit + org.json"
+      },
+      {
+        "file": "shadow-cljs.edn",
+        "resolution": "union of :node-e2e and the widget builds"
+      }
+    ],
+    "diff_vs_main": {
+      "files": 53,
+      "insertions": 3851,
+      "deletions": 0
+    }
+  }
+}

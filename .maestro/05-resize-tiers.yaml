@@ -1,0 +1,17 @@
+# Phase 1.1: size-tier selection at a real tall launcher footprint.
+#
+# Precondition (launcher-driven; Maestro cannot resize a widget):
+#   place the widget at the top of a home page, widen it to 4 columns and grow
+#   it to 5 rows. The launcher then reports 368x330dp, the CLJS core selects
+#   capacity 8, and the hourly strip becomes visible without any injected
+#   option bundle. Confirm with:
+#     adb logcat -d | grep 'size=368x330 capacity=8'
+#
+# This replaces the previous injected-options assertion, which clipped at a 2x2
+# footprint and therefore could not be trusted as a rendering check.
+appId: com.google.android.apps.nexuslauncher
+---
+- runFlow: 00-home.yaml
+- assertVisible: "NEXT HOURS"
+- assertVisible: "14:00"
+- assertVisible: "15:00"

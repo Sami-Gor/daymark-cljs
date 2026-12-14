@@ -1,0 +1,71 @@
+{
+  "device": {
+    "avd": "daymark-phase0-api34",
+    "profile": "Pixel 6, API 34, 420 dpi, 1080x2400",
+    "launcher": "com.google.android.apps.nexuslauncher"
+  },
+  "bundle": {
+    "path": "dist/widget/daymark-widget.js",
+    "bytes": 125810,
+    "es5": true,
+    "es6_tokens": 0,
+    "intl_references": 0
+  },
+  "performance_debug_build": {
+    "cold_total_ms": [606, 607, 617, 707, 863, 962],
+    "cold_median_ms": 657,
+    "cold_max_ms": 962,
+    "warm_total_ms": [76, 84, 90, 95, 97, 105, 117, 124, 184],
+    "warm_median_ms": 97,
+    "warm_max_ms": 184
+  },
+  "performance_r8_release": {
+    "cold_total_ms": [265, 282, 342, 345],
+    "cold_compile_ms": [154, 179, 235, 239],
+    "cold_median_ms": 312,
+    "cold_max_ms": 345,
+    "warm_total_ms": [16, 33, 51, 53, 54, 64, 92, 211],
+    "warm_median_ms": 52,
+    "warm_max_ms_steady": 92,
+    "warm_max_ms_first_in_process": 211
+  },
+  "criteria": {
+    "warm_max_ms": 200,
+    "cold_max_ms": 1000,
+    "warm_pass": true,
+    "cold_pass": true
+  },
+  "sizes_bytes": {
+    "baseline_release_fd2dc24": {"apk": 4186682, "aab": 4031359},
+    "new_release_without_r8": {"apk": 4809984, "aab": 4645795},
+    "new_release_with_r8": {"apk": 2413140, "aab": 3168655},
+    "signed_r8_apk": 2458055
+  },
+  "size_deltas_bytes": {
+    "no_r8_vs_baseline": {"apk": 623302, "aab": 614436},
+    "r8_vs_baseline": {"apk": -1773542, "aab": -862704},
+    "r8_vs_no_r8": {"apk": -2396844, "aab": -1477140}
+  },
+  "dependencies_added": [
+    {"coordinates": "org.mozilla:rhino:1.7.15", "scope": "implementation", "jar_bytes": 1407735},
+    {"coordinates": "org.json:json:20240303", "scope": "testImplementation", "note": "JVM tests only; Android stub throws"}
+  ],
+  "parity": {
+    "parity-2x2": {"size": "462x586", "max_delta": 15, "mean_delta": 2.78, "pixels_gt_20": 0},
+    "parity-4x2": {"size": "966x586", "max_delta": 18, "mean_delta": 1.82, "pixels_gt_20": 0},
+    "parity-4x3": {"size": "966x1214", "max_delta": 18, "mean_delta": 0.863, "pixels_gt_20": 0},
+    "parity-missing": {"size": "462x586", "max_delta": 15, "mean_delta": 2.815, "pixels_gt_20": 0}
+  },
+  "launcher_footprints_observed": [
+    {"cells": "2x2", "options_dp": "176x124", "capacity": 2, "px": "462x586"},
+    {"cells": "4x2", "options_dp": "368x124", "capacity": 6, "px": "966x586"},
+    {"cells": "4x3", "options_dp": "368x262", "capacity": 6, "px": "966x1214"},
+    {"cells": "4x5 top-of-page", "options_dp": "368x330", "capacity": 8, "px": "966x1528"}
+  ],
+  "tests": {
+    "cljs_unit": {"tests": 34, "assertions": 383, "failures": 0},
+    "jvm_rhino": {"tests": 7, "failures": 0},
+    "maestro": {"pass": ["01-widget-display", "02-tap-to-open", "03-stale", "04-config-activity", "05-resize-tiers"], "manual": ["06-remove-widget"]},
+    "manual_removal": "pass: widget id 3 removed by launcher drag-to-Remove; stats_3 deleted by onDeleted; snapshot key cleared when no widgets remained"
+  }
+}
