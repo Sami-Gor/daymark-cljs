@@ -32,7 +32,7 @@ and R8 makes the release **smaller** than the pre-widget baseline.
 | `res/layout/widget_configure.xml`, `widget_configure_row.xml`, `drawable/widget_arrow_{up,down}.xml` | Copied byte-identical from `c43b6d6`. |
 | `res/values/styles.xml` | New `WidgetConfigTheme` (flat white, `#FF111827` type, `#FF0F766E` accent) so the configuration screen matches the released palette instead of inheriting the app's current accent. |
 | `res/values/strings.xml` | Configuration copy and the released statistic labels (`Hourly forecast`, not `Hourly`). |
-| `AndroidManifest.xml` | Configuration Activity registered for `APPWIDGET_CONFIGURE`; provider labelled `Daymark CLJS PoC`. |
+| `AndroidManifest.xml` | Configuration Activity registered for `APPWIDGET_CONFIGURE`; provider labelled `Daymark CLJS PoC` in this phase (now `Daymark`). |
 | `build.gradle` | `implementation org.mozilla:rhino:1.7.15`; `testImplementation org.json:json:20240303`; `minifyEnabled`/`shrinkResources` driven by `-Pdaymark.minify` (default on) so the shrunk and unshrunk builds come from one source state. |
 | `proguard-rules.pro` | Keep rules for Rhino (reflection + generated script objects) and for the widget package. |
 | `app/src/test/.../CljsWidgetBundleTest.kt` | New JVM suite: ES5 syntax, absence of `Intl`/`toLocaleString`, every fixture's rendered values, runaway-script timeout, broken-bundle exception. |

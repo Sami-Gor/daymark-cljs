@@ -25,7 +25,8 @@ import com.google.android.play.core.assetpacks.AssetPackState
 import com.google.android.play.core.assetpacks.AssetPackStateUpdateListener
 import com.google.android.play.core.assetpacks.model.AssetPackStatus
 import io.github.sami_gor.daymark.tts.KokoroLocalTtsEngine
-import io.github.sami_gor.daymark.widget.DaymarkWidgetProvider
+import io.github.sami_gor.daymark.widget.cljs.CljsWidgetProvider
+import io.github.sami_gor.daymark.widget.cljs.WidgetSnapshotStore
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
@@ -395,15 +396,15 @@ class DaymarkVoicePlugin : Plugin() {
             call.reject("Widget snapshots cannot include coordinates")
             return
         }
-        val editor = context.getSharedPreferences(DaymarkWidgetProvider.PREFS, Context.MODE_PRIVATE).edit()
+        val editor = context.getSharedPreferences(WidgetSnapshotStore.SNAPSHOT_PREFS, Context.MODE_PRIVATE).edit()
         editor.clear()
         data.keys().forEach { editor.putString(it, data.optString(it, "")) }
         editor.apply()
         val ids = AppWidgetManager.getInstance(context)
-            .getAppWidgetIds(ComponentName(context, DaymarkWidgetProvider::class.java))
+            .getAppWidgetIds(ComponentName(context, CljsWidgetProvider::class.java))
         if (ids.isNotEmpty()) {
             context.sendBroadcast(
-                Intent(context, DaymarkWidgetProvider::class.java).apply {
+                Intent(context, CljsWidgetProvider::class.java).apply {
                     action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
                 },

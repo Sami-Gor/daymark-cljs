@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Phase 0 PoC provider info. Deliberately identical in behaviour to the
-     released v2.5 weather_widget_info.xml so size tiers can be compared. -->
+<!-- Sole Daymark widget provider (ClojureScript-on-Rhino). Zero polling: the
+     app pushes a coordinate-free snapshot and refreshes via broadcast. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="io.github.sami_gor.daymark.widget.cljs.WidgetConfigureActivity"
     android:description="@string/widget_description"
@@ -13,5 +13,5 @@
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="2"
-    android:updatePeriodMillis="1800000"
+    android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />
