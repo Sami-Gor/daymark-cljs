@@ -20,9 +20,14 @@
    :output-to "target/node-test.js"
    :ns-regexp "-test$"
    :autorun false}
+  :node-e2e
+  {:target :node-test
+   :output-to "target/node-e2e.js"
+   :ns-regexp "^daymark\\.e2e\\..+-e2e$"
+   :autorun false}
 
-  ;; Phase 0 proof of concept: a standalone ES5 widget decision module that runs
-  ;; inside the Android widget receiver on Rhino, with no WebView and no DOM.
+  ;; Daymark Android widget: a standalone ES5 decision module that runs inside
+  ;; the widget receiver on Rhino, with no WebView and no DOM.
   :widget
   {:target :node-library
    :output-to "dist/widget/daymark-widget.js"
@@ -36,8 +41,8 @@
      :pretty-print false
      :closure-defines {goog.DEBUG false}}}}
 
-  ;; Size/time experiment: same module without the ES5 downlevel pass, to
-  ;; measure whether Rhino's ES6 mode is cheaper than the transpiled output.
+  ;; Measurement build only: the same module without the ES5 downlevel pass, to
+  ;; compare Rhino's ES6 mode against the transpiled output. Not shipped.
   :widget-es6
   {:target :node-library
    :output-to "dist/widget/daymark-widget-es6.js"
@@ -48,8 +53,3 @@
     {:optimizations :advanced
      :pretty-print false
      :closure-defines {goog.DEBUG false}}}}}}
-  :node-e2e
-  {:target :node-test
-   :output-to "target/node-e2e.js"
-   :ns-regexp "^daymark\\.e2e\\..+-e2e$"
-   :autorun false}}}
