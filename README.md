@@ -116,16 +116,16 @@ Device-location labels are resolved locally from bundled GeoNames data; the look
 
 `daymark.voice.bridge/supported?` is true only when Capacitor reports the `android` platform and the `DaymarkVoice` plugin is present, so the web bundle never renders the voice card.
 
-- **Download voice models.** The Kokoro and Parakeet bytes are an on-demand Play Asset Delivery pack (`:voice_models`) and are not in git. Progress moves through `not_installed`, `downloading`, `installed` and `error`. When a local copy exists under `android/voice_models/src/main/assets/`, `bb check:models` verifies it against `assets/voice-models.lock.json`.
+- **Download voice models.** The Kokoro and Parakeet bytes are an on-demand Play Asset Delivery pack (`:voice_models`) and are not in git. Progress moves through `not_installed`, `downloading`, `installed` and `error`. When a local copy exists under `android/voice_models/src/main/assets/`, `bb check:models` verifies it against `assets/voice-models.lock.json`. Play only reports the raw `AssetPackStatus` code, the byte counters and the assets path; `daymark.voice.modelpack` turns that into the four states and the percentage, so the Kotlin side holds no download policy.
 - **Hear today.** Builds one paragraph from the forecast already on screen and synthesises it with the single pinned Kokoro voice `bm_fable` at 24 kHz mono. There is no second French or Spanish voice file and no Android `TextToSpeech` call.
-- **Ask Daymark.** The tap is what requests `RECORD_AUDIO`. `ParakeetEngine` records up to 8 seconds of 16 kHz mono PCM, transcribes it with sherpa-onnx, and then zeroes the buffer. `daymark.voice.intent` answers UV, air, wind, rain, sun, outlook and temperature questions in English, French and Spanish, and says so plainly when it does not understand.
+- **Ask Daymark.** The tap is what requests `RECORD_AUDIO`. The plugin records up to 8 seconds of 16 kHz mono PCM, transcribes it with sherpa-onnx, and then zeroes the buffer. `daymark.voice.intent` answers UV, air, wind, rain, sun, outlook and temperature questions in English, French and Spanish, and says so plainly when it does not understand.
 
 ## Android widget
 
 The home-screen widget is Android-only and coordinate-free by construction.
 
 - Provider `DaymarkWidgetProvider`, layout `daymark_widget.xml`, minimum 180×80 dp, resizable, `updatePeriodMillis="0"` — the widget never polls.
-- The app pushes a snapshot through the `DaymarkWidget` plugin. Allowed fields are `placeLabel`, `tempFormatted`, `conditionLabel`, `dayCue`, `updatedAtIso`, `unit` and `locale`; the plugin rejects `lat`, `lon`, `latitude` and `longitude`.
+- The app pushes a snapshot through the single `DaymarkVoice` plugin. Allowed fields are `placeLabel`, `tempFormatted`, `conditionLabel`, `dayCue`, `updatedAtIso`, `unit` and `locale`; `daymark.voice.widget` drops everything else and the plugin still rejects `lat`, `lon`, `latitude` and `longitude`.
 - One snapshot lives in SharedPreferences under `daymark_widget_snapshot`. Freshness reads "Updated HH:mm", and "Out of date · HH:mm" after three hours.
 - A tap opens `MainActivity`. The widget does not call Open-Meteo and does not request location.
 
@@ -179,6 +179,17 @@ Output lands in `dist/public` — deploy it to any static host. `assets/public/_
 
 The Android build wraps the same web bundle in a Capacitor 8 shell (`android/`) with the native `DaymarkVoice` plugin and the coordinate-free widget. Native voice libraries are `arm64-v8a` only.
 
+The native layer is deliberately thin — four files, and every one of them exists because a WebView cannot reach the API:
+
+| File | Why it is native |
+| --- | --- |
+| `MainActivity.java` | Capacitor's `BridgeActivity`; registers the one plugin |
+| `voice/DaymarkVoicePlugin.kt` | Play Asset Delivery requests, `AudioTrack` playback, `AudioRecord` capture, sherpa-onnx reflection, SharedPreferences snapshot write |
+| `widget/DaymarkWidgetProvider.kt` | `AppWidgetProvider` + `RemoteViews`, which Android requires for a home-screen widget |
+| `tts/KokoroLocalTtsEngine.kt` | `external` declarations for `libkokoro_jni.so`; the FQN is part of the .so's symbol names |
+
+Forecast wording, intent matching, download-state mapping, snapshot filtering and staleness thresholds all live in ClojureScript.
+
 ```bash
 bb build:android  # signed release AAB; see android/keystore.properties.example
 bb release        # version, privacy, models, tests, PWA, Playwright, AAB, size
@@ -224,12 +235,12 @@ src/daymark/
   weather/regional.cljs  regional-model coverage for a rounded cell
   privacy/grid.cljs    on-device coordinate rounding
   privacy/storage.cljs the only browser-storage writer
-  voice/               bridge, intent, narration, widget snapshot
+  voice/               bridge, modelpack, intent, narration, widget snapshot
   i18n/                en / fr / es dictionaries + key-parity helpers
 assets/public/         index.html, styles.css, sw.js, manifest, fonts
 src/daymark/privacy/policy.cljc  privacy copy rendered into dist/public/privacy/
 android/
-  app/                 Capacitor application module, widget, voice plugin
+  app/                 Capacitor module: voice/widget plugin, widget provider, JNI
   voice_models/        on-demand Play Asset Delivery pack (models not in git)
 docs/                  ADR, Play data safety, size comparison
 flows/                 Maestro scripts for Android
