@@ -1,0 +1,12 @@
+# Phase 1.1: the CLJS/Rhino widget renders the deterministic fixture.
+# Values come from android/app/src/debug/assets/widget/fixture_live.json.
+#
+# The clamp is footprint-independent on purpose: at the 2x2 launcher footprint
+# only the first statistic row is visible, so wider statistics are asserted by
+# 05-resize-tiers (injected 368x400dp) and by the JVM/cljs fixture suites.
+appId: com.google.android.apps.nexuslauncher
+---
+- runFlow: 00-home.yaml
+- assertVisible: "London"
+- assertVisible: "10°"
+- assertVisible: "71%"

@@ -19,4 +19,32 @@
   {:target :node-test
    :output-to "target/node-test.js"
    :ns-regexp "-test$"
-   :autorun false}}}
+   :autorun false}
+
+  ;; Phase 0 proof of concept: a standalone ES5 widget decision module that runs
+  ;; inside the Android widget receiver on Rhino, with no WebView and no DOM.
+  :widget
+  {:target :node-library
+   :output-to "dist/widget/daymark-widget.js"
+   :exports {:render daymark.widget.core/render
+             :version daymark.widget.core/version}
+   :release
+   {:compiler-options
+    {:optimizations :advanced
+     :language-out :es5
+     :output-feature-set :es5
+     :pretty-print false
+     :closure-defines {goog.DEBUG false}}}}
+
+  ;; Size/time experiment: same module without the ES5 downlevel pass, to
+  ;; measure whether Rhino's ES6 mode is cheaper than the transpiled output.
+  :widget-es6
+  {:target :node-library
+   :output-to "dist/widget/daymark-widget-es6.js"
+   :exports {:render daymark.widget.core/render
+             :version daymark.widget.core/version}
+   :release
+   {:compiler-options
+    {:optimizations :advanced
+     :pretty-print false
+     :closure-defines {goog.DEBUG false}}}}}}

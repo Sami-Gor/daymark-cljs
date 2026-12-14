@@ -1,0 +1,8 @@
+# Phase 0D: shared prelude — return to the second home-screen page, where the
+# ClojureScript-driven PoC widget lives.
+appId: com.google.android.apps.nexuslauncher
+---
+- pressKey: Home
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd

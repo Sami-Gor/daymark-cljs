@@ -1,0 +1,10 @@
+# Phase 1: the ported configuration Activity. Start it with:
+#   adb shell am start -a android.appwidget.action.APPWIDGET_CONFIGURE \
+#       -n io.github.sami_gor.daymark/.widget.cljs.WidgetConfigureActivity --ei appWidgetId 3
+appId: io.github.sami_gor.daymark
+---
+- assertVisible: "Widget statistics"
+- assertVisible: "Choose statistics.*"
+- assertVisible: "Hourly forecast"
+- tapOn: "SAVE WIDGET"
+- waitForAnimationToEnd
