@@ -114,6 +114,17 @@ class CljsWidgetProvider : AppWidgetProvider() {
         return snapshot.toString()
     }
 
+    /** One stat cell: the container toggled by visibility, plus its label and value. */
+    private data class StatCell(val container: Int, val label: Int, val value: Int)
+
+    /** One hourly column: time, temperature and rain chance, toggled together. */
+    private data class HourlySlot(val time: Int, val temp: Int, val rain: Int)
+
+    /** Single place where a boolean becomes the RemoteViews visibility flag. */
+    private fun RemoteViews.show(id: Int, visible: Boolean) {
+        setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+    }
+
     private fun bind(context: Context, model: JSONObject, appWidgetId: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_weather)
         val density = context.resources.displayMetrics.density
@@ -131,73 +142,66 @@ class CljsWidgetProvider : AppWidgetProvider() {
         )
 
         val status = model.getJSONObject("status")
-        if (status.optBoolean("visible")) {
+        val statusVisible = status.optBoolean("visible")
+        if (statusVisible) {
             val res = stringRes(context, status.optString("key"))
             val arg = status.optString("arg")
             views.setTextViewText(
                 R.id.widget_updated,
                 if (arg.isNullOrEmpty()) context.getString(res) else context.getString(res, arg)
             )
-            views.setViewVisibility(R.id.widget_updated, View.VISIBLE)
-        } else {
-            views.setViewVisibility(R.id.widget_updated, View.GONE)
         }
+        views.show(R.id.widget_updated, statusVisible)
 
-        views.setViewVisibility(
-            R.id.widget_current,
-            if (model.getJSONObject("current").optBoolean("visible")) View.VISIBLE else View.GONE
-        )
+        views.show(R.id.widget_current, model.getJSONObject("current").optBoolean("visible"))
         views.setTextViewText(R.id.widget_temp, model.getJSONObject("temp").optString("text"))
         val condition = model.getJSONObject("condition")
         views.setTextViewText(R.id.widget_condition, condition.optString("text"))
-        views.setViewVisibility(
-            R.id.widget_condition, if (condition.optBoolean("visible")) View.VISIBLE else View.GONE
-        )
+        views.show(R.id.widget_condition, condition.optBoolean("visible"))
 
         val stats = model.getJSONArray("stats")
-        for (index in CELL_IDS.indices) {
+        for (index in STAT_CELLS.indices) {
+            val cell = STAT_CELLS[index]
             val entry = if (index < stats.length()) stats.optJSONObject(index) else null
             val visible = entry?.optBoolean("visible") == true
-            views.setViewVisibility(CELL_IDS[index], if (visible) View.VISIBLE else View.GONE)
+            views.show(cell.container, visible)
             if (visible) {
                 views.setTextViewText(
-                    LABEL_IDS[index],
+                    cell.label,
                     context.getString(stringRes(context, entry!!.optString("labelKey")))
                 )
-                views.setTextViewText(VALUE_IDS[index], entry.optString("value"))
+                views.setTextViewText(cell.value, entry.optString("value"))
             }
         }
+
         val rows = model.getJSONArray("rows")
         for (index in ROW_IDS.indices) {
             val visible = rows.optJSONObject(index)?.optBoolean("visible") == true
-            views.setViewVisibility(ROW_IDS[index], if (visible) View.VISIBLE else View.GONE)
+            views.show(ROW_IDS[index], visible)
         }
 
         val hourly = model.getJSONObject("hourly")
-        views.setViewVisibility(
-            R.id.widget_hourly, if (hourly.optBoolean("visible")) View.VISIBLE else View.GONE
-        )
-        if (hourly.optBoolean("visible")) {
+        val hourlyVisible = hourly.optBoolean("visible")
+        views.show(R.id.widget_hourly, hourlyVisible)
+        if (hourlyVisible) {
             val slots = hourly.getJSONArray("slots")
-            for (index in 0 until 4) {
+            for (index in HOURLY_SLOTS.indices) {
+                val ids = HOURLY_SLOTS[index]
                 val slot = if (index < slots.length()) slots.optJSONObject(index) else null
-                val visible = slot != null
-                views.setViewVisibility(HOURLY_TIME_IDS[index], if (visible) View.VISIBLE else View.GONE)
-                views.setViewVisibility(HOURLY_TEMP_IDS[index], if (visible) View.VISIBLE else View.GONE)
-                views.setViewVisibility(HOURLY_RAIN_IDS[index], if (visible) View.VISIBLE else View.GONE)
+                views.show(ids.time, slot != null)
+                views.show(ids.temp, slot != null)
+                views.show(ids.rain, slot != null)
                 if (slot != null) {
-                    views.setTextViewText(HOURLY_TIME_IDS[index], slot.optString("time"))
-                    views.setTextViewText(HOURLY_TEMP_IDS[index], slot.optString("temp"))
-                    views.setTextViewText(HOURLY_RAIN_IDS[index], slot.optString("rain"))
+                    views.setTextViewText(ids.time, slot.optString("time"))
+                    views.setTextViewText(ids.temp, slot.optString("temp"))
+                    views.setTextViewText(ids.rain, slot.optString("rain"))
                 }
             }
         }
 
         val footer = model.getJSONObject("footer")
         views.setTextViewText(R.id.widget_footer, footer.optString("text"))
-        views.setViewVisibility(
-            R.id.widget_footer, if (footer.optBoolean("visible")) View.VISIBLE else View.GONE
-        )
+        views.show(R.id.widget_footer, footer.optBoolean("visible"))
 
         views.setOnClickPendingIntent(R.id.widget_root, launchIntent(context, appWidgetId))
         return views
@@ -301,5 +305,15 @@ class CljsWidgetProvider : AppWidgetProvider() {
             R.id.widget_hourly_0_rain, R.id.widget_hourly_1_rain,
             R.id.widget_hourly_2_rain, R.id.widget_hourly_3_rain
         )
+
+        /** [CELL_IDS], [LABEL_IDS] and [VALUE_IDS] zipped once, column per stat cell. */
+        private val STAT_CELLS: List<StatCell> = CELL_IDS.indices.map { index ->
+            StatCell(CELL_IDS[index], LABEL_IDS[index], VALUE_IDS[index])
+        }
+
+        /** The three hourly ID arrays zipped once, one column per slot. */
+        private val HOURLY_SLOTS: List<HourlySlot> = HOURLY_TIME_IDS.indices.map { index ->
+            HourlySlot(HOURLY_TIME_IDS[index], HOURLY_TEMP_IDS[index], HOURLY_RAIN_IDS[index])
+        }
     }
 }
