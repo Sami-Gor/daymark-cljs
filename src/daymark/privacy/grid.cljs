@@ -27,6 +27,10 @@
   "Kilometres along one degree of latitude. Longitude is scaled by cos(latitude)."
   111.32)
 
+(def ^:private double-epsilon
+  "2^-52. Adding `step` times this moves a positive step up by one or two ulps."
+  (js/Math.pow 2 -52))
+
 (defn- finite? [value]
   (and (number? value) (js/Number.isFinite value)))
 
@@ -36,17 +40,43 @@
   (let [absolute (min (js/Math.abs latitude) max-grid-latitude)]
     (min 90 (+ absolute (/ grid-degrees 2)))))
 
+(defn- cell-area-km2
+  "km² of a `longitude-step` cell, measured at the top of the latitude cell.
+
+   Multiplication order matches the historical area formula. The ulp correction
+   in `longitude-grid-degrees` has to use this same product, or it can clear a
+   different rounding than the one callers observe."
+  [latitude longitude-step]
+  (let [top (cell-top-latitude latitude)
+        km-width (* km-per-degree grid-degrees)
+        km-height (* km-per-degree
+                      longitude-step
+                      (js/Math.cos (* top (/ js/Math.PI 180))))]
+    (* km-width km-height)))
+
 (defn longitude-grid-degrees
   "Longitude step at `latitude`, in degrees.
 
    Never smaller than `grid-degrees`. Widens only when a 0.025° longitude
-   span would put the cell under `min-cell-area-km2`."
+   span would put the cell under `min-cell-area-km2`.
+
+   Dividing that floor by the cell width can round one or two ulps low, so the
+   area product comes back as just under 3. Those ulps are added back here.
+   The step only grows, and only when the reported area would otherwise miss
+   `min-cell-area-km2`."
   [latitude]
   (let [top (cell-top-latitude latitude)
         km-width (* km-per-degree grid-degrees)
         cosine (js/Math.cos (* top (/ js/Math.PI 180)))
         required (/ min-cell-area-km2 (* km-width km-per-degree cosine))]
-    (max grid-degrees required)))
+    (loop [step (max grid-degrees required)]
+      (let [area (cell-area-km2 latitude step)
+            widened (+ step (* (js/Math.abs step) double-epsilon))]
+        (if (or (>= area min-cell-area-km2)
+                (not (finite? area))
+                (= widened step))
+          step
+          (recur widened))))))
 
 (defn approximate-cell-area-km2
   "Approximate km² of the cell `longitude-grid-degrees` selects at `latitude`.
@@ -54,13 +84,7 @@
    Area is measured at the top of the latitude cell, so the figure stays
    conservative. It is at least `min-cell-area-km2` for every in-range latitude."
   [latitude]
-  (let [longitude-step (longitude-grid-degrees latitude)
-        top (cell-top-latitude latitude)
-        km-width (* km-per-degree grid-degrees)
-        km-height (* km-per-degree
-                      longitude-step
-                      (js/Math.cos (* top (/ js/Math.PI 180))))]
-    (* km-width km-height)))
+  (cell-area-km2 latitude (longitude-grid-degrees latitude)))
 
 (defn- round-coordinate [coordinate step]
   (let [scaled (* (js/Math.round (/ coordinate step)) step)
