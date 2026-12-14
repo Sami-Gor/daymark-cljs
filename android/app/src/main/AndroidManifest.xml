@@ -58,7 +58,6 @@
             </intent-filter>
         </activity>
 
-
         <!-- Phase 0 PoC: ClojureScript-on-Rhino widget. Additive only; the
              existing v3.0 provider above is untouched. -->
         <receiver

@@ -8,7 +8,9 @@
     "origin_main_widget_files": [
       "android/app/src/main/java/io/github/sami_gor/daymark/widget/DaymarkWidgetProvider.kt"
     ],
-    "origin_main_source_sets": ["main"],
+    "origin_main_source_sets": [
+      "main"
+    ],
     "branch_created": "fix/widget-harness-release-hardening",
     "branch_start_commit": "fd2dc24",
     "reason": "PR #14 shipped the thin Android shell and dropped verification harnesses; the CLJS widget harness exists only in the Phase 1 work, which is uncommitted on this branch"
@@ -45,9 +47,22 @@
     "release_installs": true,
     "harness_start_attempt": "Error type 3: Activity class ... does not exist",
     "release_widget_render": "widget id 5 rendered after upgrade from the debug build",
-    "release_warm_ms": [53, 33, 33, 21],
-    "release_cold_ms": [280, 231, 276],
-    "release_cold_compile_ms": [153, 143, 147]
+    "release_warm_ms": [
+      53,
+      33,
+      33,
+      21
+    ],
+    "release_cold_ms": [
+      280,
+      231,
+      276
+    ],
+    "release_cold_compile_ms": [
+      153,
+      143,
+      147
+    ]
   },
   "sizes_bytes": {
     "debug_apk": 8775179,
@@ -63,10 +78,31 @@
     "jvm_rhino": "7 tests, 0 failures",
     "maestro": {
       "01-widget-display": "pass",
+      "02-tap-to-open": "pass",
       "03-stale": "pass",
       "04-config-activity": "pass",
-      "05-resize-tiers": "not run to completion: requires a widget at least 4 rows tall; the injected 368x400 content clips at the 2x2 launcher footprint. Tier selection verified independently (capacity 12 recorded for 368x400).",
-      "02-tap-to-open": "not rerun in this pass; unchanged by the hardening"
+      "05-resize-tiers": "pass \u2014 run against a real 4x5 launcher footprint (368x330dp, capacity 8); injection removed from the flow"
+    }
+  },
+  "integration": {
+    "base_origin_main": "2283dc2",
+    "base_is_ancestor": true,
+    "method": "forward merge of origin/main into the widget branch",
+    "commits_rewritten": 0,
+    "conflicts": [
+      {
+        "file": "android/app/build.gradle",
+        "resolution": "keep main's removal of asset-delivery-ktx and instrumented-test deps; keep rhino + junit + org.json"
+      },
+      {
+        "file": "shadow-cljs.edn",
+        "resolution": "union of :node-e2e and the widget builds"
+      }
+    ],
+    "diff_vs_main": {
+      "files": 53,
+      "insertions": 3851,
+      "deletions": 0
     }
   }
 }

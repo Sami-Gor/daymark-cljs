@@ -133,13 +133,24 @@ The saving is small because the harness is a few kilobytes; the gain is correctn
 
 ## 5. Known issues and follow-ups
 
-### 5.1 `05-resize-tiers` needs a tall footprint
-The flow asserts `NEXT HOURS` after injecting 368×400 dp. When the launcher footprint is 2×2 the
-injected content is clipped at the card edge, so the element is not "visible" to Maestro. This is the
-known injected-size limitation from Phase 1, not a regression: the same injection at a 4–5 row
-footprint passed in Phase 1. The tier decision itself was re-verified from the recorded `last`
-preference (`capacity: 12`). Either give the flow a precondition (resize first) or assert the tier
-from prefs — needs a decision, not a silent test weakening.
+### 5.1 `05-resize-tiers` — resolved
+
+The flow previously injected 368×400 dp and asserted the hourly strip. Injection changes the
+decision input but not the launcher footprint, so at a 2×2 card the content was clipped and the
+assertion could not be trusted.
+
+Resolved by the preferred route: the widget was resized to a **real** tall footprint — 4 columns ×
+5 rows at the top of a page — where the launcher itself reports `368x330` dp. The CLJS core selects
+capacity 8 and the hourly strip appears with no injected options:
+
+```
+DaymarkWidgetPoC: widget=5 size=368x330 capacity=8 cold=505ms eval=27ms call=92ms total=145ms
+NEXT HOURS / 14:00 / 15:00 / 16:00 / 17:00 visible
+```
+
+The flow now asserts `NEXT HOURS`, `14:00` and `15:00` against that footprint, with the
+launcher-driven precondition documented in the flow header (Maestro cannot resize a widget). It
+passes, and it no longer depends on an injected size.
 
 ### 5.2 Release builds can no longer be pinned from ADB
 That is the intended consequence of the hardening. Release widget verification must use the
@@ -153,6 +164,21 @@ release checklist.
 * Two widget providers remain registered; cutover is a separate approval.
 
 ---
+
+## 5.4 Integration onto current main
+
+`origin/main` is `2283dc2` (PR #14, thin Android shell). It is a **descendant** of this branch's base
+`fd2dc24`, so integration is a forward merge, not a rebase: no Phase 1 commit was rewritten.
+
+The merge produced exactly two conflicts, both additive and both resolved by hand:
+
+| File | Conflict | Resolution |
+|---|---|---|
+| `android/app/build.gradle` | main removed `asset-delivery-ktx` and the instrumented-test dependencies when it deleted the `androidTest` source set | keep main's removal; keep the Rhino runtime dependency and the `junit`/`org.json` JVM-test dependencies this branch needs |
+| `shadow-cljs.edn` | main added `:node-e2e`, this branch added the widget builds | union of both |
+
+Nothing else conflicted. The resulting diff against `origin/main` is 53 files, +3,851 / −0, with no
+deletions and no changes outside the widget, its tests, its documentation and the three build files.
 
 ## 6. Files changed
 
