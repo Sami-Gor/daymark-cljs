@@ -1,0 +1,51 @@
+{
+ "now": 1797171172062,
+ "options": {
+  "width": 176,
+  "height": 124
+ },
+ "stats": "temperature,feels_like,humidity,wind,rain_probability,hourly,uv_index,sun",
+ "weather": {
+  "unit": "celsius",
+  "placeName": "London",
+  "fetchedAt": 1797160372062,
+  "condition": "Overcast",
+  "aqiLabel": "Good",
+  "temperatureC": 9.8,
+  "feelsLikeC": 6.9,
+  "humidity": 71,
+  "windKmh": 11.9,
+  "windDirectionDegrees": 268,
+  "rainProbability": 0,
+  "rainfallMm": 0,
+  "uvIndex": 0.1,
+  "aqi": 29,
+  "pressureHpa": 1019.3,
+  "visibilityKm": 13.08,
+  "weatherCode": 3,
+  "sunrise": "2026-12-13T07:57",
+  "sunset": "2026-12-13T15:51",
+  "hourly": [
+   {
+    "time": "2026-12-13T14:00",
+    "temperatureC": 9.8,
+    "precipitationProbability": 0
+   },
+   {
+    "time": "2026-12-13T15:00",
+    "temperatureC": 9.5,
+    "precipitationProbability": 0
+   },
+   {
+    "time": "2026-12-13T16:00",
+    "temperatureC": 9.1,
+    "precipitationProbability": 0
+   },
+   {
+    "time": "2026-12-13T17:00",
+    "temperatureC": 8.6,
+    "precipitationProbability": 0
+   }
+  ]
+ }
+}

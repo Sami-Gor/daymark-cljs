@@ -43,9 +43,17 @@ android {
             }
         }
     }
+    buildFeatures {
+        // Phase 1.1: the widget harness and fixture scenarios are gated on
+        // BuildConfig.DEBUG so R8 removes them from release artefacts.
+        buildConfig = true
+    }
     buildTypes {
         release {
-            minifyEnabled false
+            // R8 is enabled by default; pass -Pdaymark.minify=false for the
+            // diagnostic (unshrunk) measurement build.
+            minifyEnabled((findProperty("daymark.minify") ?: "true").toString().toBoolean())
+            shrinkResources((findProperty("daymark.minify") ?: "true").toString().toBoolean())
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
@@ -62,11 +70,16 @@ repositories {
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
+    // Phase 0 PoC: embedded ES5 JavaScript engine for the widget decision core.
+    implementation "org.mozilla:rhino:1.7.15"
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation 'com.google.android.play:asset-delivery:2.2.2'
+    testImplementation "junit:junit:$junitVersion"
+    // Real org.json for JVM tests: the Android stub throws on every method.
+    testImplementation "org.json:json:20240303"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

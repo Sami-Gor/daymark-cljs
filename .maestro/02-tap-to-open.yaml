@@ -1,0 +1,12 @@
+# Phase 0D: tapping the widget launches the application (PendingIntent on root).
+#
+# Limitation proved here: Maestro cannot assert Capacitor WebView copy, because
+# the whole app surface is one native WebView node. The flow therefore proves
+# navigation by asserting that the launcher surface is gone.
+appId: com.google.android.apps.nexuslauncher
+---
+- runFlow: 00-home.yaml
+- assertVisible: "London"
+- tapOn: "London"
+- waitForAnimationToEnd
+- assertNotVisible: "Sun, Dec 13"

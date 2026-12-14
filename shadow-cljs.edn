@@ -24,4 +24,32 @@
   {:target :node-test
    :output-to "target/node-e2e.js"
    :ns-regexp "^daymark\\.e2e\\..+-e2e$"
-   :autorun false}}}
+   :autorun false}
+
+  ;; Daymark Android widget: a standalone ES5 decision module that runs inside
+  ;; the widget receiver on Rhino, with no WebView and no DOM.
+  :widget
+  {:target :node-library
+   :output-to "dist/widget/daymark-widget.js"
+   :exports {:render daymark.widget.core/render
+             :version daymark.widget.core/version}
+   :release
+   {:compiler-options
+    {:optimizations :advanced
+     :language-out :es5
+     :output-feature-set :es5
+     :pretty-print false
+     :closure-defines {goog.DEBUG false}}}}
+
+  ;; Measurement build only: the same module without the ES5 downlevel pass, to
+  ;; compare Rhino's ES6 mode against the transpiled output. Not shipped.
+  :widget-es6
+  {:target :node-library
+   :output-to "dist/widget/daymark-widget-es6.js"
+   :exports {:render daymark.widget.core/render
+             :version daymark.widget.core/version}
+   :release
+   {:compiler-options
+    {:optimizations :advanced
+     :pretty-print false
+     :closure-defines {goog.DEBUG false}}}}}}
