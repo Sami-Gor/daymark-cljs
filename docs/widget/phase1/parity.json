@@ -1,0 +1,26 @@
+{
+ "parity-2x2": {
+  "size": "462x586",
+  "max_delta": 15,
+  "mean_delta": 2.78,
+  "pixels_gt_20": 0
+ },
+ "parity-4x2": {
+  "size": "966x586",
+  "max_delta": 18,
+  "mean_delta": 1.82,
+  "pixels_gt_20": 0
+ },
+ "parity-4x3": {
+  "size": "966x1214",
+  "max_delta": 18,
+  "mean_delta": 0.863,
+  "pixels_gt_20": 0
+ },
+ "parity-missing": {
+  "size": "462x586",
+  "max_delta": 15,
+  "mean_delta": 2.815,
+  "pixels_gt_20": 0
+ }
+}
