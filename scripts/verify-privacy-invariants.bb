@@ -141,6 +141,14 @@
         :when (fs/exists? path)]
   (check-merged-manifest path (slurp path)))
 
+;; 1b. Every home-screen widget must opt out of periodic polling.
+(let [infos (fs/glob "android/app/src/main/res/xml" "*widget*_info.xml")]
+  (when (empty? infos)
+    (fail! "PRIVACY VIOLATION: no widget info XML found"))
+  (doseq [info infos]
+    (when-not (str/includes? (slurp (str info)) "android:updatePeriodMillis=\"0\"")
+      (fail! (str "PRIVACY VIOLATION: " info " must set android:updatePeriodMillis=\"0\"")))))
+
 ;; 2. Backup and device-transfer rules exclude every domain and include nothing.
 (doseq [path ["android/app/src/main/res/xml/backup_rules.xml"
               "android/app/src/main/res/xml/data_extraction_rules.xml"]]

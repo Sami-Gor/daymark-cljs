@@ -53,8 +53,9 @@ widget is going to be rebased onto `2283dc2`, this change rebases with it; it ca
 Production behaviour is unchanged: the provider still reads `daymark_widget_data` → `weather`, still
 renders through the frozen v2.5 layout and drawables, still has the same timeout bound and fallback.
 
-Two components remain registered in release (unchanged): `CljsWidgetProvider` and
-`WidgetConfigureActivity`. The v3.0 placeholder `DaymarkWidgetProvider` is untouched.
+Two components remain registered in release (unchanged at the time of this report): `CljsWidgetProvider` and
+`WidgetConfigureActivity`. The v3.0 placeholder `DaymarkWidgetProvider` was untouched then; it has
+since been retired, leaving `CljsWidgetProvider` as the sole widget provider.
 
 ---
 
