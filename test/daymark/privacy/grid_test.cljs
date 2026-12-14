@@ -1,14 +1,16 @@
 (ns daymark.privacy.grid-test
-  (:require [cljs.test :refer [deftest is testing]]
+  (:require [cljs.spec.alpha :as s]
+            [cljs.test :refer [deftest is testing]]
             [daymark.privacy.grid :as grid]))
-
-(def ^:private min-area (- grid/min-cell-area-km2 1e-9))
 
 (defn- cell [lat lon]
   (grid/round-to-grid lat lon))
 
 (defn- area-ok? [lat]
-  (>= (grid/approximate-cell-area-km2 lat) min-area))
+  (>= (grid/approximate-cell-area-km2 lat) grid/min-cell-area-km2))
+
+(defn- ret-spec [sym]
+  (:ret (s/get-spec sym)))
 
 (deftest equator
   (testing "origin stays on the 0.025° cell and the longitude step does not widen"
@@ -100,6 +102,56 @@
                        [-90 -180]]]
       (let [once (cell lat lon)]
         (is (= once (cell (:latitude once) (:longitude once))))))))
+
+(deftest float-rounding-keeps-minimum-area
+  (testing "seed 1797203412846 stays coarse, on the grid, and idempotent"
+    ;; Original failure and the shrunk input. Both snapped to a cell whose
+    ;; exact step round-tripped one ulp under 3 km². The six-decimal cell
+    ;; is unchanged; only the area floor is restored.
+    (doseq [[lat lon expected]
+            [[74.7942616584769 -1.4895944477899548e-9
+              {:latitude 74.8 :longitude 0}]
+             [71.03125 1
+              {:latitude 71.025 :longitude 1.013207}]
+             [76.65 1
+              {:latitude 76.65 :longitude 1.00745}]
+             [-76.65 -1
+              {:latitude -76.65 :longitude -1.00745}]]]
+      (let [rounded (cell lat lon)]
+        (is (= expected rounded) (pr-str [lat lon]))
+        (is (>= (grid/approximate-cell-area-km2 (:latitude rounded))
+                grid/min-cell-area-km2)
+            (pr-str rounded))
+        (is (>= (grid/longitude-grid-degrees (:latitude rounded))
+                grid/grid-degrees))
+        (is (= rounded (cell (:latitude rounded) (:longitude rounded))))
+        (is (true? (js/Object.is (:longitude rounded) (:longitude expected)))))))
+  (testing "a latitude between cells can sit two ulps under 3 km²"
+    ;; One nudge still reports 2.9999999999999996 here. The correction has
+    ;; to keep going until the same area product clears the floor.
+    (doseq [lat [-89.93916 89.93916]]
+      (is (>= (grid/approximate-cell-area-km2 lat) grid/min-cell-area-km2) lat)
+      (is (>= (grid/longitude-grid-degrees lat) grid/grid-degrees) lat)))
+  (testing "the registered spec is the 3 km² floor, and every grain cell meets it"
+    ;; One ulp under 3 must fail the spec. The old formula produced exactly
+    ;; this double on the latitudes the property test used to shrink to.
+    (let [area-ret (ret-spec `grid/approximate-cell-area-km2)
+          step-ret (ret-spec `grid/longitude-grid-degrees)
+          cell-fn (:fn (s/get-spec `grid/round-to-grid))]
+      (is (s/valid? area-ret grid/min-cell-area-km2))
+      (is (not (s/valid? area-ret 2.9999999999999996)))
+      (doseq [i (range -3599 3600)]
+        (let [lat (js/parseFloat (.toFixed (* i grid/grid-degrees) 6))
+              area (grid/approximate-cell-area-km2 lat)
+              step (grid/longitude-grid-degrees lat)]
+          (is (s/valid? area-ret area) lat)
+          (is (s/valid? step-ret step) lat)))
+      (doseq [[lat lon] [[74.7942616584769 -1.4895944477899548e-9]
+                         [71.03125 1]
+                         [90 0]
+                         [-90 0]
+                         [0 0]]]
+        (is (s/valid? cell-fn {:ret (cell lat lon)}) [lat lon])))))
 
 (deftest rejected-coordinates
   (testing "non-finite and out-of-range positions are not rounded into a request"

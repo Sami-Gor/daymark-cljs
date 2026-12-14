@@ -17,7 +17,6 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 6
         versionName "3.0.0"
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters "arm64-v8a"
         }
@@ -78,12 +77,9 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation 'com.google.android.play:asset-delivery:2.2.2'
-    implementation 'com.google.android.play:asset-delivery-ktx:2.2.2'
     testImplementation "junit:junit:$junitVersion"
     // Real org.json for JVM tests: the Android stub throws on every method.
     testImplementation "org.json:json:20240303"
-    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }
 
