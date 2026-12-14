@@ -396,10 +396,11 @@ class DaymarkVoicePlugin : Plugin() {
             call.reject("Widget snapshots cannot include coordinates")
             return
         }
-        val editor = context.getSharedPreferences(WidgetSnapshotStore.SNAPSHOT_PREFS, Context.MODE_PRIVATE).edit()
-        editor.clear()
-        data.keys().forEach { editor.putString(it, data.optString(it, "")) }
-        editor.apply()
+        context.getSharedPreferences(WidgetSnapshotStore.SNAPSHOT_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .putString(WidgetSnapshotStore.SNAPSHOT_KEY, data.toString())
+            .apply()
         val ids = AppWidgetManager.getInstance(context)
             .getAppWidgetIds(ComponentName(context, CljsWidgetProvider::class.java))
         if (ids.isNotEmpty()) {

@@ -5,6 +5,7 @@
   Phase 0 parity captures, so a failure here means a visible widget difference."
   (:require [cljs.test :refer [deftest is testing]]
             [clojure.string :as string]
+            [daymark.voice.widget :as voice-widget]
             [daymark.widget.core :as widget]))
 
 (def ^:private snapshot
@@ -328,3 +329,117 @@
 
 (deftest version-comes-from-the-shared-version
   (is (= "3.0.0" widget/version)))
+
+;; ---------------------------------------------------------------------------
+;; Rich v3.0 snapshots — the same view model as the v2.5 weather map
+;; ---------------------------------------------------------------------------
+
+(def ^:private rich-forecast
+  "The `snapshot` fixture above, expressed as the decoder's forecast shape."
+  {:latitude 51.5074
+   :longitude -0.1278
+   :current {:time "2026-12-13T14:00"
+             :temperature 9.8
+             :feels-like 6.9
+             :humidity 71
+             :weather-code 3
+             :uv-index 0.1
+             :wind-speed 11.9
+             :wind-direction 268
+             :precipitation 0}
+   :hourly [{:time "2026-12-13T14:00" :temperature 9.8 :precipitation-probability 0}
+            {:time "2026-12-13T15:00" :temperature 9.5 :precipitation-probability 0}
+            {:time "2026-12-13T16:00" :temperature 9.1 :precipitation-probability 0}
+            {:time "2026-12-13T17:00" :temperature 8.6 :precipitation-probability 0}]
+   :daily [{:date "2026-12-13" :weather-code 3 :temp-max 10.4 :temp-min 4.1
+            :sunrise "2026-12-13T07:57" :sunset "2026-12-13T15:51"}]
+   :air {:us-aqi 29}})
+
+(defn- rich-snapshot []
+  (voice-widget/build-rich-widget-snapshot
+   {:place-label "London"
+    :forecast rich-forecast
+    :locale :en
+    :unit :c
+    :updated-at (.toISOString (js/Date. now))}))
+
+(defn- render-rich [opts]
+  (widget/render-model {:weather (rich-snapshot)
+                        :options opts
+                        :stats (string/join "," widget/default-stats)
+                        :now now}))
+
+(deftest rich-snapshot-matches-the-v25-view-model
+  (testing "compact"
+    (let [legacy (render {:width 176 :height 124})
+          rich (render-rich {:width 176 :height 124})]
+      (is (= (:capacity legacy) (:capacity rich)))
+      (is (= (get-in legacy [:temp :text]) (get-in rich [:temp :text])))
+      (is (= (get-in legacy [:place :text]) (get-in rich [:place :text])))
+      (is (= (map (juxt :labelKey :value) (filter :visible (:stats legacy)))
+             (map (juxt :labelKey :value) (filter :visible (:stats rich)))))))
+  (testing "medium"
+    (let [legacy (render {:width 368 :height 194})
+          rich (render-rich {:width 368 :height 194})]
+      (is (= (get-in legacy [:condition :text]) (get-in rich [:condition :text])))
+      (is (= ["widget_stat_feels_like" "widget_stat_humidity" "widget_stat_wind"
+              "widget_stat_rain" "widget_stat_uv" "widget_stat_sun"]
+             (map :labelKey (filter :visible (:stats rich)))))
+      (is (= ["7°" "71%" "12 km/h W" "0%" "0.1" "07:57 / 15:51"]
+             (map :value (filter :visible (:stats rich)))))
+      (is (= (get-in legacy [:status :key]) (get-in rich [:status :key])))
+      (is (= (get-in legacy [:status :arg]) (get-in rich [:status :arg])))
+      (is (false? (get-in rich [:hourly :visible])))))
+  (testing "large"
+    (let [legacy (render {:width 368 :height 400})
+          rich (render-rich {:width 368 :height 400})]
+      (is (= 12 (:capacity rich)))
+      (is (true? (get-in rich [:hourly :visible])))
+      (is (= (map (juxt :time :temp :rain) (get-in legacy [:hourly :slots]))
+             (map (juxt :time :temp :rain) (get-in rich [:hourly :slots]))))
+      (is (= ["14:00" "15:00" "16:00" "17:00"]
+             (map :time (get-in rich [:hourly :slots]))))
+      (is (= (get-in legacy [:footer :visible]) (get-in rich [:footer :visible]))))))
+
+(deftest rich-snapshot-honours-the-stat-selection
+  (let [rich (widget/render-model {:weather (rich-snapshot)
+                                   :options {:width 368 :height 194}
+                                   :stats "uv_index,pressure,air_quality"
+                                   :now now})]
+    (is (= ["widget_stat_uv" "widget_stat_pressure" "widget_stat_air"]
+           (map :labelKey (filter :visible (:stats rich)))))
+    (is (= ["0.1" "—" "29 Good"]
+           (map :value (filter :visible (:stats rich))))
+        "pressure is not in the forecast payload, so it degrades to an em dash")))
+
+(deftest rich-snapshot-single-stray-field-stays-slim
+  (testing "a slim snapshot with one legacy reading keeps the minimal model"
+    (let [stray (assoc (voice-widget/build-widget-snapshot
+                        {:place-label "London"
+                         :forecast nil
+                         :locale :en
+                         :unit :c
+                         :updated-at (.toISOString (js/Date. now))})
+                       :temperatureC 9.8)
+          m (widget/render-model {:weather stray
+                                  :options {:width 368 :height 194}
+                                  :stats "feels_like,humidity"
+                                  :now now})]
+      (is (= "—" (get-in m [:temp :text]))
+          "the stray reading is not adopted by the slim rendering path")
+      (is (every? (comp not :visible) (:stats m))))))
+
+(deftest rich-snapshot-json-entry-point-keeps-types
+  (let [out (widget/render (js/JSON.stringify
+                            (clj->js {:now now
+                                      :options {:width 368 :height 400}
+                                      :stats (string/join "," widget/default-stats)
+                                      :weather (rich-snapshot)})))
+        parsed (js->clj (js/JSON.parse out) :keywordize-keys true)]
+    (is (= 12 (get parsed :capacity)))
+    (is (= "10°" (get-in parsed [:temp :text])))
+    (is (= "widget_status_updated" (get-in parsed [:status :key])))
+    (is (true? (get-in parsed [:hourly :visible])))
+    (is (= ["14:00" "15:00" "16:00" "17:00"]
+           (map :time (get-in parsed [:hourly :slots]))))
+    (is (not (re-find #"(?i)latitude|longitude" out)))))
