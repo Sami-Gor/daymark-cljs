@@ -1,7 +1,7 @@
 # Size comparison
 
 `daymark-cljs` figures below are the output of `bb check:size` for version 3.0.0
-after the visual-parity change (self-hosted fonts, original type scale). Original `Sami-Gor/daymark` React/Vite and APK numbers are not copied here, because they were not measured in this workspace.
+after the visual-parity change (self-hosted fonts, original type scale). Original React/Vite and APK numbers are not copied here, because they were not measured in this workspace.
 
 ## daymark-cljs web shell
 
@@ -22,7 +22,7 @@ The `dist/public` gzip and brotli columns compress the files concatenated in sor
 
 ## Original baseline and Android packages
 
-| Artifact | daymark-cljs | Original Sami-Gor/daymark |
+| Artifact | daymark-cljs | Original React/Vite tree |
 |---|---|---|
 | Production web shell | See the table above | Pending local Android SDK / original baseline measurement |
 | Release AAB | Pending local Android SDK / original baseline measurement | Pending local Android SDK / original baseline measurement |

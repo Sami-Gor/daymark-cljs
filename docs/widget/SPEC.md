@@ -1,7 +1,7 @@
 # Daymark Android widget — frozen visual & behavioural specification
 
 **Status:** FROZEN baseline for the ClojureScript rewrite (Phase 0A).
-**Authority:** the released v2.5 widget sources at React-repo commit `c43b6d6`.
+**Authority:** the released v2.5 widget sources at historical commit `c43b6d6`.
 **Captured:** 2026-12-13 on a fixed emulator profile (below).
 **Rule:** any visual or behavioural difference from this document is a defect in the rewrite,
 unless this document is amended first, with evidence.
@@ -18,7 +18,7 @@ unless this document is amended first, with evidence.
 
 | Item | Value |
 |---|---|
-| Source repository | `Sami-Gor/daymark` (read-only reference) |
+| Source repository | Historical v2.5 widget baseline (read-only reference) |
 | Source commit | `c43b6d6cf6fc9cf7ab2a10b9e4e5b125536a8fdd` |
 | Widget package | `io.github.sami_gor.daymark.widget` |
 | Baseline APK | built from the `c43b6d6` tree, `android/app/build/outputs/apk/debug/app-debug.apk` (179,142,332 B) |
