@@ -13,7 +13,7 @@ A calm, privacy-conscious weather app for the web (PWA) and Android. Current con
 </p>
 
 **Latest:** [v3.0.0](https://github.com/Sami-Gor/daymark-cljs/releases/tag/v3.0.0) — the ClojureScript rewrite, `versionName 3.0.0` / `versionCode 6`.
-**Source:** https://github.com/Sami-Gor/daymark-cljs · **Previous tree:** https://github.com/Sami-Gor/daymark
+**Source:** https://github.com/Sami-Gor/daymark-cljs
 
 **Live app:** [https://daymark-weather.pages.dev/](https://daymark-weather.pages.dev/) — the ClojureScript 3.0.0 PWA. The hosted build currently lags `main`: it was last deployed from `0bd573e`; rebuild and redeploy to pick up newer commits. Run it locally with `bb dev` (port 5173) or build `dist/public` with `bb build:web`.
 
@@ -213,7 +213,7 @@ npx cap sync android
 
 Override the keystore path with `DAYMARK_KEYSTORE_SRC`, and use `DAYMARK_KEYSTORE_PASSWORD` for non-interactive runs. Never commit the keystore or the properties file.
 
-`bb release` is the single release command. Package `io.github.sami_gor.daymark`, prepared as `3.0.0` / `versionCode 6`; Play currently serves the previous tree's 2.5.0 build while 3.0.0 (versionCode 6) is submitted to Production and will roll out after review. This repository's 3.0.0 GitHub release has no store binary attached.
+`bb release` is the single release command. Package `io.github.sami_gor.daymark`, prepared as `3.0.0` / `versionCode 6`; Play currently serves the 2.5.0 build while 3.0.0 (versionCode 6) is submitted to Production and will roll out after review. This repository's 3.0.0 GitHub release has no store binary attached.
 
 To exercise the on-demand voice pack without Play, build the bundle and install it with bundletool in local-testing mode:
 
@@ -281,11 +281,10 @@ scripts/               Babashka and shell build/verification scripts
 - [Play data safety](docs/play-data-safety.md) — the Play Console statement, reconciled against this codebase
 - [Size comparison](docs/size-comparison.md) — measured web-shell sizes, with the still-open original baseline called out rather than estimated
 - Privacy policy in the app: `/privacy/en.html`, `/privacy/fr.html`, `/privacy/es.html`; static web aliases: `/privacy`, `/fr/privacy`, `/es/privacy`; canonical Play Console URL: `https://daymark-weather.pages.dev/privacy/en`
-- The previous tree and its release record: [Sami-Gor/daymark](https://github.com/Sami-Gor/daymark)
 
 ## Releases & what's next
 
-**v3.0.0 — ClojureScript rewrite.** Published on this repository as a source release with no store binary attached: the rewrite keeps every original feature and the same privacy guarantees in a smaller, easier-to-maintain codebase. 3.0.0 (`versionCode 6`) has been submitted to Play Production and will roll out after review; Play currently serves the previous tree's 2.5.0 build. The web build is deployed at [https://daymark-weather.pages.dev/](https://daymark-weather.pages.dev/).
+**v3.0.0 — ClojureScript rewrite.** Published on this repository as a source release with no store binary attached: the rewrite keeps every original feature and the same privacy guarantees in a smaller, easier-to-maintain codebase. 3.0.0 (`versionCode 6`) has been submitted to Play Production and will roll out after review; Play currently serves the 2.5.0 build. The web build is deployed at [https://daymark-weather.pages.dev/](https://daymark-weather.pages.dev/).
 
 ## Known limitations
 

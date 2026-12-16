@@ -8,8 +8,7 @@
 (def styles
   [
   ;; Daymark — web shell.
-  ;; This stylesheet is a port of the original Daymark design system
-  ;; (Sami-Gor/daymark, artifacts/weather-app/src/index.css) onto the
+  ;; This stylesheet is a port of the original Daymark design system onto the
   ;; ClojureScript component tree. Tokens, type scale, panel treatment and the
   ;; two-column composition follow the original; class names follow this repo.
   ;; Do not re-tune these values without a visual comparison against the
